@@ -1,0 +1,8 @@
+{
+  "name": "Super Manglar Bros: El Dilema de la Plastisfera",
+  "description": "Videojuego educativo retro de plataformas 2D sobre ecología de manglares, ciclos biogeoquímicos y el dilema de la plastisfera.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,3125 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Super Manglar Bros: El Dilema de la Plastisfera</title>
+    <meta
+      name="description"
+      content="Videojuego educativo retro de plataformas 2D sobre ecología de manglares, ciclos biogeoquímicos y el dilema de la plastisfera."
+    />
+    <meta property="og:title" content="Super Manglar Bros: El Dilema de la Plastisfera" />
+    <meta
+      property="og:description"
+      content="Videojuego educativo retro de plataformas 2D sobre ecología de manglares, ciclos biogeoquímicos y el dilema de la plastisfera."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg-deep: #07131a;
+        --panel-bg: #0e1e29;
+        --panel-surface: #152b38;
+        --panel-border: #2c5266;
+        --gold: #f6c445;
+        --gold-dark: #b7791f;
+        --emerald: #22c55e;
+        --emerald-dark: #15803d;
+        --amber: #f59e0b;
+        --coral: #ef4444;
+        --cyan: #38bdf8;
+        --text-main: #f1f5f9;
+        --text-muted: #94a3b8;
+        --font-display: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+        --font-mono: "Courier New", Consolas, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: var(--bg-deep);
+        color: var(--text-main);
+        font-family: var(--font-display);
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+      }
+
+      /* Shell Layout */
+      .game-shell {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        background: #061017;
+      }
+
+      /* Game Viewport Container */
+      .stage-frame {
+        position: relative;
+        width: 100%;
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      canvas#game-canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: contain;
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+        background: #0b1d28;
+      }
+
+      /* Top Arcade HUD (Mario Bros inspired, compact perimeter bar) */
+      .hud-bar {
+        position: relative;
+        width: 100%;
+        flex: 0 0 auto;
+        z-index: 20;
+        display: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 16px;
+        background: #07131a;
+        border-bottom: 3px solid #1e3a4c;
+        pointer-events: none;
+      }
+
+      body[data-state="playing"] .hud-bar,
+      body[data-state="paused"] .hud-bar {
+        display: flex;
+      }
+
+      .hud-stats {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        flex-wrap: nowrap;
+        min-width: 0;
+      }
+
+      .hud-metric {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        flex-shrink: 0;
+      }
+
+      .hud-kicker {
+        font-family: var(--font-mono);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: #94a3b8;
+        text-transform: uppercase;
+        line-height: 1;
+      }
+
+      .hud-value {
+        font-family: var(--font-mono);
+        font-size: 18px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: #ffffff;
+        text-shadow: 2px 2px 0 #040b10;
+        line-height: 1.1;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .hud-balance {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        min-width: 175px;
+      }
+
+      .hud-balance-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .hud-balance-status {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      .status-estable {
+        color: #4ade80;
+      }
+      .status-vulnerable {
+        color: #fbbf24;
+      }
+      .status-critico {
+        color: #f87171;
+      }
+
+      .balance-track {
+        position: relative;
+        width: 100%;
+        height: 12px;
+        background: #0f172a;
+        border: 2px solid #334155;
+        overflow: hidden;
+      }
+
+      .balance-ghost {
+        position: absolute;
+        inset: 0;
+        background: #f8fafc;
+        opacity: 0.45;
+        transform-origin: left center;
+        transition: transform 0.55s ease-out;
+      }
+
+      .balance-fill {
+        position: absolute;
+        inset: 0;
+        background: #22c55e;
+        transform-origin: left center;
+        transition: transform 0.18s ease-out, background-color 0.2s ease;
+      }
+
+      .sensor-chip {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 8px;
+        background: #082f49;
+        border: 2px solid #38bdf8;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        font-weight: 700;
+        color: #e0f2fe;
+        white-space: nowrap;
+      }
+      .sensor-chip.active {
+        display: inline-flex;
+      }
+
+      .hud-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        pointer-events: auto;
+        flex-shrink: 0;
+      }
+
+      /* Arcade Buttons */
+      .btn {
+        appearance: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        border: 3px solid #040b10;
+        font-family: var(--font-display);
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: transform 0.1s ease, background-color 0.15s ease;
+        text-decoration: none;
+        box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.28), 0 3px 0 #040b10;
+      }
+
+      .btn:active {
+        transform: translateY(2px);
+        box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.2), 0 1px 0 #040b10;
+      }
+
+      .btn:focus-visible {
+        outline: 3px solid var(--gold);
+        outline-offset: 2px;
+      }
+
+      .btn-primary {
+        background: #16a34a;
+        color: #ffffff;
+        padding: 12px 28px;
+        font-size: 18px;
+        letter-spacing: 0.04em;
+      }
+      .btn-primary:hover {
+        background: #22c55e;
+      }
+
+      .btn-secondary {
+        background: #1e3a4c;
+        color: #f1f5f9;
+        padding: 10px 18px;
+        font-size: 14px;
+      }
+      .btn-secondary:hover {
+        background: #274c63;
+      }
+
+      .btn-amber {
+        background: #d97706;
+        color: #ffffff;
+        padding: 8px 14px;
+        font-size: 13px;
+      }
+      .btn-amber:hover {
+        background: #f59e0b;
+      }
+
+      .btn-hud {
+        background: #162b38;
+        color: #e2e8f0;
+        padding: 6px 10px;
+        font-size: 12px;
+        font-family: var(--font-mono);
+        border-width: 2px;
+        min-height: 34px;
+      }
+      .btn-hud:hover {
+        background: #224154;
+      }
+      .btn-hud-accent {
+        background: #92400e;
+        color: #fef3c7;
+        border-color: #451a03;
+      }
+      .btn-hud-accent:hover {
+        background: #b45309;
+      }
+
+      /* Title Screen Overlay */
+      .title-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 30;
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: space-between;
+        padding: 28px 24px 18px;
+        pointer-events: none;
+      }
+
+      body[data-state="title"] .title-overlay {
+        display: flex;
+      }
+
+      .title-top-spacer {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        margin-top: 12px;
+        pointer-events: auto;
+      }
+
+      .title-lockup {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 10px;
+        max-width: 680px;
+      }
+
+      .title-emblem {
+        width: min(560px, 92vw);
+        height: auto;
+        filter: drop-shadow(0 6px 0 rgba(4, 11, 16, 0.85));
+      }
+
+      .title-mission {
+        max-width: 58ch;
+        padding: 12px 18px;
+        background: rgba(7, 19, 26, 0.88);
+        border: 3px solid #2c5266;
+        box-shadow: 0 6px 0 rgba(4, 11, 16, 0.75);
+        font-size: 14px;
+        line-height: 1.5;
+        color: #e2e8f0;
+      }
+
+      .title-mission strong {
+        color: var(--gold);
+      }
+
+      .title-cta-row {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 4px;
+      }
+
+      .title-controls-hint {
+        padding: 6px 14px;
+        background: rgba(7, 19, 26, 0.84);
+        border: 2px solid #1e3a4c;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: #cbd5e1;
+        text-align: center;
+        pointer-events: none;
+      }
+
+      /* Modals */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        background: rgba(4, 11, 16, 0.82);
+      }
+
+      .modal-backdrop.open {
+        display: flex;
+      }
+
+      .modal-card {
+        width: 100%;
+        max-width: 660px;
+        max-height: min(88vh, 720px);
+        display: flex;
+        flex-direction: column;
+        background: var(--panel-bg);
+        border: 4px solid var(--gold);
+        box-shadow: 0 10px 0 #040b10;
+        color: var(--text-main);
+        overflow: hidden;
+      }
+
+      .modal-card.card-science {
+        border-color: #38bdf8;
+      }
+      .modal-card.card-victory {
+        border-color: #22c55e;
+        max-width: 740px;
+      }
+      .modal-card.card-danger {
+        border-color: #ef4444;
+      }
+
+      .modal-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px;
+        background: var(--panel-surface);
+        border-bottom: 3px solid #234357;
+      }
+
+      .modal-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: var(--gold);
+        letter-spacing: 0.02em;
+      }
+
+      .card-science .modal-title {
+        color: #7dd3fc;
+      }
+      .card-victory .modal-title {
+        color: #4ade80;
+      }
+      .card-danger .modal-title {
+        color: #fca5a5;
+      }
+
+      .modal-body {
+        padding: 18px;
+        overflow-y: auto;
+        font-size: 15px;
+        line-height: 1.55;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+
+      .modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 12px 18px;
+        background: var(--panel-surface);
+        border-top: 3px solid #234357;
+        flex-wrap: wrap;
+      }
+
+      /* Quiz Options */
+      .quiz-question {
+        font-size: 16px;
+        font-weight: 700;
+        color: #ffffff;
+        line-height: 1.45;
+      }
+
+      .quiz-options {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .quiz-option {
+        width: 100%;
+        text-align: left;
+        padding: 12px 14px;
+        background: #132836;
+        border: 3px solid #2c5266;
+        color: #f1f5f9;
+        font-family: var(--font-display);
+        font-size: 14px;
+        line-height: 1.4;
+        cursor: pointer;
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        transition: background-color 0.12s ease, border-color 0.12s ease;
+      }
+
+      .quiz-option:hover:not(:disabled) {
+        background: #1c394c;
+        border-color: #38bdf8;
+      }
+
+      .quiz-option:focus-visible {
+        outline: 3px solid var(--gold);
+        outline-offset: 2px;
+      }
+
+      .quiz-option:disabled {
+        cursor: default;
+      }
+
+      .quiz-option.is-correct {
+        background: #064e3b;
+        border-color: #22c55e;
+        color: #ecfdf5;
+      }
+
+      .quiz-option.is-wrong {
+        background: #7f1d1d;
+        border-color: #ef4444;
+        color: #fef2f2;
+      }
+
+      .quiz-letter {
+        font-family: var(--font-mono);
+        font-weight: 700;
+        color: var(--gold);
+        flex-shrink: 0;
+      }
+
+      .quiz-feedback {
+        padding: 12px 14px;
+        border: 3px solid #334155;
+        background: #0b1822;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      .quiz-feedback.fb-good {
+        border-color: #22c55e;
+        background: #052e16;
+      }
+
+      .quiz-feedback.fb-bad {
+        border-color: #ef4444;
+        background: #450a0a;
+      }
+
+      .quiz-feedback-head {
+        font-weight: 700;
+        margin-bottom: 4px;
+        font-family: var(--font-mono);
+      }
+
+      /* Stat Tiles in Victory/Game Over */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .stat-tile {
+        padding: 10px 12px;
+        background: #0b1822;
+        border: 2px solid #2c5266;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .stat-tile-label {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: #94a3b8;
+        text-transform: uppercase;
+      }
+
+      .stat-tile-val {
+        font-family: var(--font-mono);
+        font-size: 20px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--gold);
+      }
+
+      /* APA List */
+      .apa-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        list-style: none;
+      }
+
+      .apa-list li {
+        padding-left: 22px;
+        text-indent: -22px;
+        font-size: 13.5px;
+        line-height: 1.5;
+        color: #e2e8f0;
+      }
+
+      .learning-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        padding-left: 18px;
+        font-size: 14px;
+        color: #e2e8f0;
+      }
+
+      .guide-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .guide-item {
+        padding: 10px 12px;
+        background: #0b1822;
+        border: 2px solid #244557;
+        font-size: 13.5px;
+        line-height: 1.45;
+      }
+
+      .guide-item strong {
+        color: var(--gold);
+        display: block;
+        margin-bottom: 4px;
+      }
+
+      /* Mobile / Touch Controls */
+      .touch-controls {
+        position: fixed;
+        bottom: 12px;
+        left: 12px;
+        right: 12px;
+        z-index: 25;
+        display: none;
+        align-items: flex-end;
+        justify-content: space-between;
+        pointer-events: none;
+      }
+
+      body[data-state="playing"].show-touch .touch-controls {
+        display: flex;
+      }
+
+      .touch-pad {
+        display: flex;
+        gap: 10px;
+        pointer-events: auto;
+      }
+
+      .touch-btn {
+        width: 58px;
+        height: 58px;
+        background: rgba(14, 30, 41, 0.86);
+        border: 3px solid #38bdf8;
+        color: #ffffff;
+        font-family: var(--font-mono);
+        font-size: 20px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        cursor: pointer;
+      }
+
+      .touch-btn.pressed {
+        background: #0284c7;
+        transform: translateY(2px);
+      }
+
+      .touch-jump {
+        width: 82px;
+        height: 58px;
+        border-color: var(--gold);
+        font-size: 14px;
+      }
+
+      /* Responsive Rules */
+      @media (max-width: 820px) {
+        .hud-bar {
+          flex-direction: column;
+          align-items: stretch;
+          padding: 6px 10px;
+          gap: 6px;
+        }
+        .hud-stats {
+          justify-content: space-between;
+          gap: 8px;
+          width: 100%;
+        }
+        .hud-actions {
+          justify-content: flex-end;
+          gap: 6px;
+          width: 100%;
+        }
+        .hud-value {
+          font-size: 14px;
+        }
+        .hud-balance {
+          min-width: 96px;
+          flex: 1 1 auto;
+          max-width: 140px;
+        }
+        .hud-balance-status {
+          font-size: 10px;
+        }
+        .btn-hud {
+          padding: 4px 8px;
+          font-size: 10.5px;
+          min-height: 28px;
+        }
+        .hide-sm {
+          display: none;
+        }
+        .stats-grid {
+          grid-template-columns: 1fr;
+        }
+        .guide-grid {
+          grid-template-columns: 1fr;
+        }
+        .title-mission {
+          font-size: 13px;
+          padding: 10px 12px;
+        }
+      }
+    </style>
+  </head>
+  <body data-state="title">
+    <main class="game-shell">
+      <!-- Top Mario-style HUD -->
+      <header class="hud-bar" aria-label="Barra de estado del juego">
+        <div class="hud-stats">
+          <div class="hud-metric">
+            <span class="hud-kicker">Score</span>
+            <span class="hud-value" id="hud-score">000000</span>
+          </div>
+
+          <div class="hud-metric">
+            <span class="hud-kicker">Muestras</span>
+            <span class="hud-value">
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <rect x="5" y="1" width="6" height="2" fill="#94a3b8" />
+                <rect x="4" y="3" width="8" height="11" fill="#38bdf8" />
+                <rect x="5" y="7" width="6" height="6" fill="#f6c445" />
+                <rect x="6" y="4" width="2" height="7" fill="#e0f2fe" />
+              </svg>
+              <span id="hud-coins">00</span>
+            </span>
+          </div>
+
+          <div class="hud-balance" aria-label="Índice de Equilibrio del Manglar">
+            <div class="hud-balance-top">
+              <span class="hud-kicker">Equilibrio</span>
+              <span class="hud-balance-status status-vulnerable" id="hud-balance-text">70% · VULNERABLE</span>
+            </div>
+            <div class="balance-track">
+              <div class="balance-ghost" id="hud-balance-ghost" style="transform: scaleX(0.7)"></div>
+              <div class="balance-fill" id="hud-balance-fill" style="transform: scaleX(0.7)"></div>
+            </div>
+          </div>
+
+          <div class="hud-metric">
+            <span class="hud-kicker">Mundo</span>
+            <span class="hud-value" id="hud-world">1-1</span>
+          </div>
+
+          <div class="sensor-chip" id="hud-sensor">
+            <span>SENSOR ACTIVO</span>
+            <span id="hud-sensor-time">10s</span>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button type="button" class="btn btn-hud btn-hud-accent" id="btn-hud-apa" tabindex="-1">
+            REFERENCIAS APA
+          </button>
+          <button type="button" class="btn btn-hud" id="btn-hud-mute" tabindex="-1" aria-label="Silenciar sonido">
+            SONIDO: ON
+          </button>
+          <button type="button" class="btn btn-hud" id="btn-hud-pause" tabindex="-1" aria-label="Pausar juego">
+            PAUSA
+          </button>
+        </div>
+      </header>
+
+      <!-- Game Canvas Stage -->
+      <div class="stage-frame">
+        <canvas
+          id="game-canvas"
+          width="640"
+          height="360"
+          data-testid="game-canvas"
+          aria-label="Lienzo interactivo de Super Manglar Bros"
+        ></canvas>
+      </div>
+
+      <!-- On-screen Touch Controls -->
+      <div class="touch-controls" id="touch-controls" aria-label="Controles táctiles">
+        <div class="touch-pad">
+          <button type="button" class="touch-btn" id="touch-left" aria-label="Mover a la izquierda">◀</button>
+          <button type="button" class="touch-btn" id="touch-right" aria-label="Mover a la derecha">▶</button>
+        </div>
+        <div class="touch-pad">
+          <button type="button" class="touch-btn touch-jump" id="touch-jump" aria-label="Saltar">SALTAR</button>
+        </div>
+      </div>
+
+      <!-- Title Screen Overlay -->
+      <section class="title-overlay" aria-label="Pantalla de inicio">
+        <div class="title-top-spacer">
+          <div class="title-lockup">
+            <!-- Bespoke Pixel-Crisp Inline SVG Title Emblem -->
+            <svg class="title-emblem" viewBox="0 0 640 164" role="img" aria-label="Super Manglar Bros: El Dilema de la Plastisfera">
+              <rect x="8" y="8" width="624" height="148" fill="#0b1d28" stroke="#f6c445" stroke-width="6" />
+              <rect x="18" y="18" width="604" height="128" fill="none" stroke="#2c5266" stroke-width="2" />
+              <!-- Mangrove Leaf Corners -->
+              <rect x="24" y="24" width="12" height="12" fill="#22c55e" />
+              <rect x="604" y="24" width="12" height="12" fill="#22c55e" />
+              <rect x="24" y="128" width="12" height="12" fill="#38bdf8" />
+              <rect x="604" y="128" width="12" height="12" fill="#38bdf8" />
+              <!-- Title Typography -->
+              <text
+                x="320"
+                y="72"
+                text-anchor="middle"
+                font-family="Trebuchet MS, Segoe UI, sans-serif"
+                font-size="40"
+                font-weight="900"
+                letter-spacing="1.5"
+                fill="#040b10"
+                transform="translate(4,4)"
+              >
+                SUPER MANGLAR BROS
+              </text>
+              <text
+                x="320"
+                y="72"
+                text-anchor="middle"
+                font-family="Trebuchet MS, Segoe UI, sans-serif"
+                font-size="40"
+                font-weight="900"
+                letter-spacing="1.5"
+                fill="#f6c445"
+              >
+                SUPER MANGLAR BROS
+              </text>
+              <rect x="116" y="88" width="408" height="4" fill="#22c55e" />
+              <text
+                x="320"
+                y="122"
+                text-anchor="middle"
+                font-family="Courier New, monospace"
+                font-size="20"
+                font-weight="700"
+                letter-spacing="1.5"
+                fill="#7dd3fc"
+              >
+                EL DILEMA DE LA PLASTISFERA
+              </text>
+            </svg>
+
+            <p class="title-mission">
+              <strong>Misión Ecológica (Reto C):</strong> Se aisló una cepa mutante de
+              <em>Ideonella sakaiensis</em> con enzima PETasa capaz de degradar microplásticos en días. Recorre
+              el estuario, golpea los bloques <strong>?</strong> y descubre qué ocurre en los ciclos
+              biogeoquímicos y con los descomponedores nativos antes de decidir si liberarla.
+            </p>
+
+            <div class="title-cta-row">
+              <button type="button" class="btn btn-primary" id="btn-play" data-start="true">JUGAR</button>
+              <button type="button" class="btn btn-secondary" id="btn-instructions">INSTRUCCIONES</button>
+              <button type="button" class="btn btn-amber" id="btn-title-apa">REFERENCIAS APA</button>
+            </div>
+          </div>
+        </div>
+
+        <p class="title-controls-hint">
+          Flechas o WASD: Mover &middot; Espacio: Saltar &middot; P / Esc: Pausa &middot; M: Silenciar sonido
+        </p>
+      </section>
+    </main>
+
+    <!-- Instructions Modal -->
+    <div class="modal-backdrop" id="modal-instructions" role="dialog" aria-modal="true" aria-labelledby="inst-title">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="inst-title">Instrucciones de Campo</h2>
+          <button type="button" class="btn btn-hud" id="btn-close-instructions">CERRAR</button>
+        </div>
+        <div class="modal-body">
+          <p>
+            Explora los 3 mundos del estuario, recolecta muestras científicas y golpea desde abajo los bloques
+            <strong>?</strong> para responder desafíos sobre ecología del manglar.
+          </p>
+          <div class="guide-grid">
+            <div class="guide-item">
+              <strong>Controles</strong>
+              Teclado: Flechas o <strong>WASD</strong> para desplazarse, <strong>Espacio</strong> (o
+              <strong>W / ↑</strong>) para saltar. En pantalla pequeña dispones de botones táctiles automáticos.
+            </div>
+            <div class="guide-item">
+              <strong>Bloques "?" y Equilibrio</strong>
+              Golpéalos con la cabeza. Aciertos suman puntos y recuperan <strong>+15%</strong> de Equilibrio del
+              Manglar. Errores restan <strong>-15%</strong>.
+            </div>
+            <div class="guide-item">
+              <strong>Enemigos y Peligros</strong>
+              Salta encima de fragmentos plásticos y colonias bacterianas para neutralizarlos. Esquiva las
+              burbujas de N<sub>2</sub>O y NO<sub>2</sub><sup>-</sup> salvo que actives el escudo.
+            </div>
+            <div class="guide-item">
+              <strong>Sensor Biogeoquímico</strong>
+              Búscalo en bloques especiales de los Mundos 1-2 y 1-3: otorga 10 segundos de escudo protector para
+              neutralizar gases y patógenos al contacto.
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-toggle-touch-inst">Mostrar/Ocultar Táctil</button>
+          <button type="button" class="btn btn-primary" id="btn-inst-start">ENTENDIDO, JUGAR</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scientific Challenge "?" Block Modal -->
+    <div class="modal-backdrop" id="modal-quiz" role="dialog" aria-modal="true" aria-labelledby="quiz-heading">
+      <div class="modal-card card-science">
+        <div class="modal-header">
+          <h2 class="modal-title" id="quiz-heading">Desafío Científico · Bloque ?</h2>
+          <span class="hud-kicker" id="quiz-topic">ECOLOGÍA DEL MANGLAR</span>
+        </div>
+        <div class="modal-body">
+          <p class="quiz-question" id="quiz-question-text"></p>
+          <div class="quiz-options" id="quiz-options"></div>
+          <div class="quiz-feedback" id="quiz-feedback" style="display: none">
+            <div class="quiz-feedback-head" id="quiz-feedback-head"></div>
+            <div id="quiz-feedback-body"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" id="btn-quiz-continue" style="display: none">CONTINUAR</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Final Committee Decision Modal (End of Level 1-3) -->
+    <div class="modal-backdrop" id="modal-decision" role="dialog" aria-modal="true" aria-labelledby="decision-heading">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="decision-heading">Desafío Final: Comité Ambiental del Estuario</h2>
+        </div>
+        <div class="modal-body">
+          <p class="quiz-question">
+            Has llegado a la Estación Científica tras estudiar el manglar. ¿Qué estrategia recomiendas al comité
+            ambiental frente a la contaminación por microplásticos?
+          </p>
+          <div class="quiz-options" id="decision-options"></div>
+          <div class="quiz-feedback" id="decision-feedback" style="display: none">
+            <div class="quiz-feedback-head" id="decision-feedback-head"></div>
+            <div id="decision-feedback-body"></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-decision-retry" style="display: none">
+            REEVALUAR ESTRATEGIA
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-decision-finish" style="display: none">
+            VER INFORME FINAL
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Modal -->
+    <div class="modal-backdrop" id="modal-pause" role="dialog" aria-modal="true" aria-labelledby="pause-heading">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="pause-heading">Juego en Pausa</h2>
+        </div>
+        <div class="modal-body">
+          <p>La simulación ecológica está detenida. Puedes continuar tu recorrido, reiniciar el nivel actual o regresar al menú inicial.</p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-pause-touch">Controles Táctiles</button>
+          <button type="button" class="btn btn-secondary" id="btn-pause-title">Ir al Título</button>
+          <button type="button" class="btn btn-amber" id="btn-pause-restart">Reiniciar Nivel</button>
+          <button type="button" class="btn btn-primary" id="btn-pause-resume">Reanudar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- APA References Modal -->
+    <div class="modal-backdrop" id="modal-apa" role="dialog" aria-modal="true" aria-labelledby="apa-heading">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="apa-heading">Referencias Científicas (Normas APA)</h2>
+          <button type="button" class="btn btn-hud" id="btn-close-apa">CERRAR</button>
+        </div>
+        <div class="modal-body">
+          <ul class="apa-list" id="apa-modal-list"></ul>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" id="btn-apa-ok">VOLVER</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Game Over Modal -->
+    <div class="modal-backdrop" id="modal-end" role="dialog" aria-modal="true" aria-labelledby="end-heading">
+      <div class="modal-card card-victory" id="end-card">
+        <div class="modal-header">
+          <h2 class="modal-title" id="end-heading">Misión Completada</h2>
+        </div>
+        <div class="modal-body">
+          <p id="end-subtitle"></p>
+          <div class="stats-grid">
+            <div class="stat-tile">
+              <span class="stat-tile-label">Puntuación Final</span>
+              <span class="stat-tile-val" id="end-score">000000</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-tile-label">Equilibrio Manglar</span>
+              <span class="stat-tile-val" id="end-balance">100%</span>
+            </div>
+            <div class="stat-tile">
+              <span class="stat-tile-label">Muestras / Aciertos</span>
+              <span class="stat-tile-val" id="end-samples">0 · 0/0</span>
+            </div>
+          </div>
+
+          <div id="end-learnings-wrap">
+            <h3 style="font-size: 15px; color: #7dd3fc; margin-bottom: 6px">Aprendizajes Ecológicos Clave</h3>
+            <ul class="learning-list" id="end-learnings"></ul>
+          </div>
+
+          <div id="end-apa-wrap">
+            <h3 style="font-size: 15px; color: #f6c445; margin-bottom: 6px">Referencias Bibliográficas (APA)</h3>
+            <ul class="apa-list" id="end-apa-list"></ul>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-end-title">Menú Principal</button>
+          <button type="button" class="btn btn-primary" id="btn-end-replay" data-start="true">JUGAR DE NUEVO</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        "use strict";
+
+        /* =====================================================================
+         * 1. PURE CONSTANTS, REFERENCES, QUESTIONS & LEVEL DEFINITIONS
+         * ===================================================================== */
+        const TILE = 32;
+        const VIEW_W = 640;
+        const VIEW_H = 360;
+        const GRAVITY = 1350;
+        const MOVE_SPEED = 205;
+        const JUMP_VY = -535;
+        const MAX_FALL_VY = 680;
+        const COYOTE_TIME = 0.1;
+        const JUMP_BUFFER_TIME = 0.12;
+        const START_BALANCE = 70;
+
+        const APA_REFERENCES = [
+          "Attuá UTB. (2026). <em>¿Pueden las bacterias de los manglares ayudar a enfrentar la contaminación por plásticos?</em> Universidad Tecnológica de Bolívar.",
+          "Ibarra, D., et al. (2025). Determinantes de la contaminación por basura marina en los manglares urbanos de Cartagena de Indias: un enfoque sistémico. <em>Investigación e Innovación en Ingenierías</em>, <em>13</em>(2).",
+          "Li, C., Gillings, M. R., Zhang, C., Chen, Q., Zhu, D., Wang, J., ... &amp; Jin, L. (2023). Ecology and risks of the global plastisphere as a newly expanding microbial habitat. <em>The Innovation</em>.",
+          "Su, X., Yang, L., Yang, K., Tang, Y., Wen, T., Wang, Y., ... &amp; Zhu, Y. G. (2022). Estuarine plastisphere as an overlooked source of N<sub>2</sub>O production. <em>Nature Communications</em>, <em>13</em>, 3884.",
+          "Universidad del Salvador. <em>INFO UNA SALUD: Entendiendo Una Salud y microplásticos.</em>",
+          "WWF Colombia. <em>Contaminación por plásticos y biodiversidad en Colombia.</em>"
+        ];
+
+        const KEY_LEARNINGS = [
+          "Los manglares (<em>Rhizophora mangle</em> y <em>Avicennia germinans</em>) actúan como sumideros físicos de plásticos marinos por la trama de sus raíces y neumatóforos.",
+          "El crecimiento exponencial de bacterias exóticas o mutantes como <em>Ideonella sakaiensis</em> puede causar hipoxia en el sedimento, desplazar descomponedores nativos y afectar juveniles de róbalo (<em>Centropomus undecimalis</em>) y jaiba azul (<em>Callinectes sapidus</em>).",
+          "Las biopelículas de la plastisfera crean microambientes anóxicos que disparan la desnitrificación, elevando emisiones de N<sub>2</sub>O (298 veces más potente que el CO<sub>2</sub>), nitritos tóxicos (NO<sub>2</sub><sup>-</sup>) y gases de carbono (CO<sub>2</sub> y CH<sub>4</sub>).",
+          "La plastisfera actúa como vector móvil de patógenos (<em>Aeromonas caviae</em>, <em>Vibrio</em> spp.) y acelera la transferencia horizontal de genes de resistencia a antibióticos, conectando el ecosistema con la salud humana (enfoque Una Salud).",
+          "La solución responsable combina biorremediación ex situ en biorreactores controlados con economía circular, control en la fuente y monitoreo comunitario."
+        ];
+
+        const QUESTIONS_BY_LEVEL = {
+          1: [
+            {
+              topic: "SUMIDEROS DE PLÁSTICO",
+              question: "¿Por qué los manglares urbanos acumulan grandes cantidades de basura plástica proveniente de la ciudad y el mar?",
+              options: [
+                "Porque las raíces zancudas (Rhizophora mangle) y los neumatóforos (Avicennia germinans) actúan como trampa física que retiene plásticos.",
+                "Porque los árboles de mangle absorben polímeros sintéticos como fertilizante natural.",
+                "Porque las mareas solo depositan plásticos en aguas profundas sin tocar la costa."
+              ],
+              correctIndex: 0,
+              explanation:
+                "La arquitectura enredada de las raíces zancudas y neumatóforos frena las corrientes de marea, convirtiendo al manglar en un sumidero persistente de micro y macroplásticos (Ibarra et al., 2025)."
+            },
+            {
+              topic: "HIPOXIA Y DESCOMPONEDORES",
+              question: "Si liberamos masivamente una cepa mutante de Ideonella sakaiensis y su población crece de forma exponencial, ¿qué ocurre primero en el sedimento?",
+              options: [
+                "Se produce hipoxia (agotamiento rápido de oxígeno) y desplazamiento competitivo de bacterias y hongos descomponedores nativos.",
+                "Aumenta inmediatamente la biodiversidad de hongos autóctonos del estuario.",
+                "El oxígeno disuelto en el agua sube al 100% gracias a la enzima PETasa."
+              ],
+              correctIndex: 0,
+              explanation:
+                "Un crecimiento bacteriano explosivo consume el oxígeno disponible en el sedimento, generando hipoxia severa y rompiendo el equilibrio con los descomponedores nativos."
+            },
+            {
+              topic: "RED TRÓFICA DEL MANGLAR",
+              question: "¿Cómo afecta la alteración de los descomponedores nativos y la hipoxia a especies clave como el róbalo (Centropomus undecimalis) y la jaiba azul (Callinectes sapidus)?",
+              options: [
+                "Reduce la calidad de su refugio de crianza y la base detrítica de su alimento, debilitando sus poblaciones juveniles.",
+                "Les permite crecer el doble de rápido al alimentarse directamente de microplásticos.",
+                "No tiene ningún efecto porque ambas especies viven únicamente en alta mar."
+              ],
+              correctIndex: 0,
+              explanation:
+                "Los descomponedores nativos reciclan la hojarasca del mangle en detritos nutritivos que sostienen la red trófica de juveniles de róbalo y jaiba azul."
+            },
+            {
+              topic: "ENZIMA PETASA",
+              question: "Aunque la enzima PETasa de Ideonella sakaiensis degrada el plástico PET en días, ¿cuál es un riesgo ecológico de aplicarla sin control en campo?",
+              options: [
+                "La liberación súbita de subproductos químicos, aditivos y exceso de biomasa bacteriana desestabiliza el ecosistema estuarino.",
+                "Convierte el agua salada del manglar en agua dulce congelada.",
+                "Impide que el sol llegue a las copas de los árboles de mangle."
+              ],
+              correctIndex: 0,
+              explanation:
+                "Degradar plástico aceleradamente en un estuario abierto libera oligómeros y aditivos tóxicos de golpe mientras la bacteria invasora domina los nichos microbianos."
+            }
+          ],
+          2: [
+            {
+              topic: "MICROAMBIENTES ANÓXICOS",
+              question: "¿Qué condición química generan las biopelículas espesas de la plastisfera sobre los fragmentos plásticos sumergidos?",
+              options: [
+                "Microambientes anóxicos (sin oxígeno) en las capas internas de la biopelícula.",
+                "Capas hiperoxigenadas que eliminan cualquier bacteria anaerobia.",
+                "Cristalización instantánea de los nitratos en sal común."
+              ],
+              correctIndex: 0,
+              explanation:
+                "Las biopelículas densas restringen la difusión de O<sub>2</sub> hacia su interior, formando microzonas anóxicas donde cambian las rutas biogeoquímicas."
+            },
+            {
+              topic: "CICLO DEL NITRÓGENO",
+              question: "En los microambientes anóxicos de la plastisfera estuarina, ¿qué proceso microbiano se dispara y qué sustancias peligrosas produce?",
+              options: [
+                "La desnitrificación bacteriana y fúngica, aumentando las emisiones de N<sub>2</sub>O y acumulando nitritos tóxicos (NO<sub>2</sub><sup>-</sup>).",
+                "La fijación simbiótica exclusiva de oxígeno puro sin liberar gases.",
+                "La transformación de nitrógeno en plástico biodegradable."
+              ],
+              correctIndex: 0,
+              explanation:
+                "La plastisfera estuarina es un foco ignorado de desnitrificación incompleta que libera óxido nitroso (N<sub>2</sub>O) y acumula NO<sub>2</sub><sup>-</sup> tóxico para la fauna (Su et al., 2022)."
+            },
+            {
+              topic: "IMPACTO CLIMÁTICO DEL N2O",
+              question: "¿Por qué preocupa tanto el aumento de óxido nitroso (N<sub>2</sub>O) generado por las biopelículas de la plastisfera?",
+              options: [
+                "Porque el N<sub>2</sub>O es un gas de efecto invernadero aproximadamente 298 veces más potente que el CO<sub>2</sub>.",
+                "Porque el N<sub>2</sub>O enfría los océanos tropicales por debajo de 0 °C.",
+                "Porque el N<sub>2</sub>O desaparece en 2 segundos sin afectar la atmósfera."
+              ],
+              correctIndex: 0,
+              explanation:
+                "El N<sub>2</sub>O posee un potencial de calentamiento global ~298 veces superior al del CO<sub>2</sub> y también daña la capa de ozono."
+            },
+            {
+              topic: "CICLO DEL CARBONO",
+              question: "¿Qué sucede con el ciclo del carbono cuando la degradación bacteriana del plástico se acelera en el sedimento?",
+              options: [
+                "Se acelera el recambio de carbono orgánico, aumentando la liberación de CO<sub>2</sub> y metano (CH<sub>4</sub>) a la atmósfera.",
+                "El manglar duplica de inmediato su captura permanente de carbono azul.",
+                "Todo el carbono del plástico se transforma en roca caliza sólida en horas."
+              ],
+              correctIndex: 0,
+              explanation:
+                "El exceso de carbono lábil procedente del plástico roto estimula la respiración microbiana y la metanogénesis, liberando CO<sub>2</sub> y CH<sub>4</sub>."
+            }
+          ],
+          3: [
+            {
+              topic: "VECTOR MÓVIL DE PATÓGENOS",
+              question: "¿Por qué la plastisfera se considera un riesgo biológico móvil en zonas urbano-costeras?",
+              options: [
+                "Porque los microplásticos viajan con las mareas transportando biopelículas de patógenos como Aeromonas caviae y Vibrio spp.",
+                "Porque los microplásticos hunden todas las bacterias al fondo del océano Atlántico sin moverlas.",
+                "Porque los patógenos pierden su capacidad infecciosa al adherirse al plástico."
+              ],
+              correctIndex: 0,
+              explanation:
+                "A diferencia de la madera o sedimentos fijos, el plástico flota largas distancias y actúa como vector móvil que dispersa bacterias patógenas (Li et al., 2023)."
+            },
+            {
+              topic: "RESISTENCIA A ANTIBIÓTICOS",
+              question: "¿Cómo influye la alta densidad de bacterias en la plastisfera sobre la resistencia a los antibióticos?",
+              options: [
+                "Acorta la distancia física entre bacterias y acelera la transferencia horizontal de genes de resistencia.",
+                "Destruye todos los plásmidos bacterianos por radiación ultravioleta.",
+                "Hace que las bacterias olviden cómo reproducirse."
+              ],
+              correctIndex: 0,
+              explanation:
+                "La cercanía extrema dentro de la biopelícula facilita el intercambio de genes de resistencia antimicrobiana entre especies distintas."
+            },
+            {
+              topic: "ENFOQUE UNA SALUD",
+              question: "¿Qué plantea el enfoque 'Una Salud' (One Health) frente a la crisis de los microplásticos en el manglar?",
+              options: [
+                "Que la salud del manglar, la fauna estuarina y las comunidades humanas costeras están directamente interconectadas.",
+                "Que basta con vacunar a los peces sin gestionar los vertederos urbanos.",
+                "Que la salud humana es completamente independiente de los ecosistemas costeros."
+              ],
+              correctIndex: 0,
+              explanation:
+                "Los patógenos y contaminantes presentes en peces y crustáceos del estuario terminan afectando la seguridad alimentaria y salud de las comunidades vecinas (Universidad del Salvador)."
+            },
+            {
+              topic: "REDES DE COEXISTENCIA",
+              question: "¿Por qué las redes de coexistencia microbiana en la plastisfera se describen como frágiles?",
+              options: [
+                "Porque una perturbación masiva rompe interacciones clave y colapsa funciones biogeoquímicas esenciales.",
+                "Porque las bacterias no interactúan entre sí ni intercambian nutrientes.",
+                "Porque sobreviven únicamente en agua destilada estéril."
+              ],
+              correctIndex: 0,
+              explanation:
+                "Introducir cultivos masivos de una cepa dominante desarma las redes de cooperación microbiana y deja al estuario vulnerable."
+            }
+          ]
+        };
+
+        const FINAL_DECISION_OPTIONS = [
+          {
+            id: "A",
+            label: "Liberar cultivos masivos de Ideonella sakaiensis mutante sin control directamente en el estuario.",
+            isOptimal: false,
+            balanceDelta: -25,
+            scoreDelta: 0,
+            headline: "CONSECUENCIA CRÍTICA: Desequilibrio trófico y tormenta biogeoquímica",
+            feedback:
+              "Aunque los plásticos se degradan más rápido, el crecimiento exponencial bacteriano provoca hipoxia severa, desplaza descomponedores nativos, reduce juveniles de róbalo y jaiba azul y dispara emisiones de N<sub>2</sub>O, NO<sub>2</sub><sup>-</sup> y CH<sub>4</sub>."
+          },
+          {
+            id: "B",
+            label: "Prohibir toda investigación biotecnológica y no tomar ninguna medida en el manglar.",
+            isOptimal: false,
+            balanceDelta: -15,
+            scoreDelta: 100,
+            headline: "CONSECUENCIA NEGATIVA: Acumulación continua y riesgo sanitario",
+            feedback:
+              "Sin intervención ni gestión de residuos, los vertederos siguen alimentando la plastisfera móvil, aumentando la dispersión de patógenos (<em>Aeromonas caviae</em>, <em>Vibrio</em> spp.) y la transferencia de resistencia a antibióticos."
+          },
+          {
+            id: "C",
+            label:
+              "Implementar biorremediación controlada en biorreactores ex situ combinada con gestión de residuos en la fuente, economía circular y monitoreo científico comunitario.",
+            isOptimal: true,
+            balanceDelta: 15,
+            scoreDelta: 1000,
+            headline: "DECISIÓN ÓPTIMA APROBADA: Biorremediación segura y Enfoque Una Salud",
+            feedback:
+              "¡Excelente criterio científico! Usar <em>Ideonella sakaiensis</em> en biorreactores cerrados ex situ aprovecha la enzima PETasa sin alterar los ciclos biogeoquímicos ni la red trófica del manglar, mientras la economía circular y el monitoreo comunitario atacan la causa raíz."
+          }
+        ];
+
+        const LEVEL_META = [
+          {
+            id: 1,
+            world: "1-1",
+            name: "Las Raíces Trampa y los Descomponedores Nativos",
+            theme: "coastal"
+          },
+          {
+            id: 2,
+            world: "1-2",
+            name: "Tormenta Biogeoquímica (Ciclos del C y N)",
+            theme: "storm"
+          },
+          {
+            id: 3,
+            world: "1-3",
+            name: "Plastisfera Móvil, Una Salud y Decisión Final",
+            theme: "urban"
+          }
+        ];
+
+        /*
+         * Level Tile Legend (11 rows, row 9-10 = ground, row 10 in gaps = water):
+         * '.' = empty air
+         * '#' = mangrove mud/ground surface & deep earth
+         * '=' = wooden/root elevated platform (solid)
+         * 'P' = Rhizophora root pipe / Avicennia pneumatophore obstacle (solid)
+         * 'B' = sediment brick block (bouncable)
+         * '?' = scientific challenge question block
+         * 'U' = power-up block (Sensor Biogeoquímico)
+         * 'C' = coin / scientific sample vial
+         * 'F' = goal flagpole / Scientific Station
+         */
+        const LEVEL_STRINGS = [
+          // MUNDO 1-1: Las Raíces Trampa y los Descomponedores Nativos (94 cols)
+          [
+            "..............................................................................................",
+            "..............................................................................................",
+            "..............................................................................................",
+            "...................................C.C.................................C.C....................",
+            "..................................=====...............................=====...................",
+            "......C.......................................................................................",
+            ".....===.....B.?..B....=====.......?..........B?B..........========....B?B......B.?.B.........",
+            ".........................................PP.......PP.....................................F....",
+            "...........C...............PP...........PPPP.....PPPP..........C............PP...........#....",
+            "##########.####.##########PPPP##########PPPP#####PPPP##########.###.#######PPPP###############",
+            "##########.####.##########PPPP##########PPPP#####PPPP##########.###.#######PPPP###############"
+          ],
+          // MUNDO 1-2: Tormenta Biogeoquímica (Ciclos del C y N) (96 cols)
+          [
+            "................................................................................................",
+            "................................................................................................",
+            "................................................................................................",
+            ".............................C..C..................C.C...................C..C...................",
+            "............................======................=====.................======..................",
+            "......C.........................................................................................",
+            ".....===...B.?.B....U...............B?B........................B.?.B.............B.?.B..........",
+            "...........................PP............PP..............PP...............PP...............F....",
+            "..................C.......PPPP..........PPPP............PPPP.............PPPP..............#....",
+            "#########...###..===.#####PPPP###...####PPPP#####..#####PPPP###...#######PPPP###################",
+            "#########...###......#####PPPP###...####PPPP#####..#####PPPP###...#######PPPP###################"
+          ],
+          // MUNDO 1-3: Plastisfera Móvil, Una Salud y Decisión Final (100 cols)
+          [
+            "....................................................................................................",
+            "....................................................................................................",
+            "....................................................................................................",
+            "...............................C..C......................................C..C.......................",
+            "..............................======....................................======......................",
+            "......C.............................................................................................",
+            ".....===...B.?.B......===............B?B..........U.............B.?.B..............B.?.B............",
+            "..............................PP..........PP...........PP.................PP...................F....",
+            "....................C........PPPP........PPPP.........PPPP...............PPPP..................#....",
+            "#########...#####..===..#####PPPP##...###PPPP####..###PPPP###...#########PPPP#######################",
+            "#########...#####.......#####PPPP##...###PPPP####..###PPPP###...#########PPPP#######################"
+          ]
+        ];
+
+        const LEVEL_ENEMIES = {
+          1: [
+            { type: "plastic", col: 18, row: 8 },
+            { type: "ideonella", col: 32, row: 8 },
+            { type: "plastic", col: 46, row: 8 },
+            { type: "ideonella", col: 60, row: 8 },
+            { type: "plastic", col: 72, row: 8 },
+            { type: "ideonella", col: 84, row: 8 }
+          ],
+          2: [
+            { type: "n2o", col: 14, row: 7 },
+            { type: "no2", col: 23, row: 7 },
+            { type: "ideonella", col: 34, row: 8 },
+            { type: "n2o", col: 45, row: 7 },
+            { type: "no2", col: 54, row: 7 },
+            { type: "ideonella", col: 66, row: 8 },
+            { type: "n2o", col: 77, row: 7 },
+            { type: "no2", col: 83, row: 7 }
+          ],
+          3: [
+            { type: "pathogen", col: 17, row: 8 },
+            { type: "plastic", col: 27, row: 8 },
+            { type: "pathogen", col: 39, row: 8 },
+            { type: "ideonella", col: 51, row: 8 },
+            { type: "pathogen", col: 63, row: 8 },
+            { type: "ideonella", col: 75, row: 8 },
+            { type: "pathogen", col: 86, row: 8 }
+          ]
+        };
+
+        /* Pure helper functions (also verified by unit tests) */
+        function clamp(val, min, max) {
+          return Math.max(min, Math.min(max, val));
+        }
+
+        function applyBalanceDelta(currentBalance, delta) {
+          return clamp(Math.round(currentBalance + delta), 0, 100);
+        }
+
+        function getBalanceStatus(balance) {
+          if (balance >= 75) return { label: "ESTABLE", cls: "status-estable" };
+          if (balance >= 40) return { label: "VULNERABLE", cls: "status-vulnerable" };
+          return { label: "CRÍTICO", cls: "status-critico" };
+        }
+
+        function aabbOverlap(a, b) {
+          return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+        }
+
+        function stepPlayerKinematics(p, input, dt) {
+          let vx = p.vx;
+          let vy = p.vy;
+          let facing = p.facing;
+
+          if (input.left && !input.right) {
+            vx = -MOVE_SPEED;
+            facing = -1;
+          } else if (input.right && !input.left) {
+            vx = MOVE_SPEED;
+            facing = 1;
+          } else {
+            vx *= Math.pow(0.001, dt);
+            if (Math.abs(vx) < 8) vx = 0;
+          }
+
+          let coyoteTimer = p.onGround ? COYOTE_TIME : Math.max(0, p.coyoteTimer - dt);
+          let jumpBuffer = input.jumpJustPressed ? JUMP_BUFFER_TIME : Math.max(0, p.jumpBuffer - dt);
+          let jumped = false;
+
+          if (jumpBuffer > 0 && coyoteTimer > 0) {
+            vy = JUMP_VY;
+            coyoteTimer = 0;
+            jumpBuffer = 0;
+            jumped = true;
+          }
+
+          if (input.jumpReleased && vy < -120) {
+            vy *= 0.45;
+          }
+
+          vy = Math.min(MAX_FALL_VY, vy + GRAVITY * dt);
+
+          return { vx, vy, facing, coyoteTimer, jumpBuffer, jumped };
+        }
+
+        /* =====================================================================
+         * 2. RETRO WEB AUDIO SYNTHESIZER (No External Audio Files)
+         * ===================================================================== */
+        class RetroAudio {
+          constructor() {
+            this.ctx = null;
+            this.muted = false;
+            this.bgmTimer = null;
+            this.bgmStep = 0;
+          }
+
+          ensureCtx() {
+            if (!this.ctx) {
+              const AudioCtx = window.AudioContext || window.webkitAudioContext;
+              if (AudioCtx) {
+                this.ctx = new AudioCtx();
+              }
+            }
+            if (this.ctx && this.ctx.state === "suspended") {
+              this.ctx.resume().catch(() => {});
+            }
+          }
+
+          playTone(freqStart, freqEnd, duration, type = "square", volume = 0.08, delay = 0) {
+            if (this.muted) return;
+            this.ensureCtx();
+            if (!this.ctx) return;
+
+            const now = this.ctx.currentTime + delay;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freqStart, now);
+            if (freqEnd !== freqStart) {
+              osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+            }
+            gain.gain.setValueAtTime(volume, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            osc.connect(gain);
+            gain.connect(this.ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration + 0.01);
+          }
+
+          jump() {
+            const jitter = 0.94 + Math.random() * 0.12;
+            this.playTone(260 * jitter, 580 * jitter, 0.14, "square", 0.07);
+          }
+
+          coin() {
+            this.playTone(987.77, 987.77, 0.07, "square", 0.07, 0);
+            this.playTone(1318.51, 1318.51, 0.18, "square", 0.07, 0.07);
+          }
+
+          stomp() {
+            this.playTone(220, 75, 0.12, "triangle", 0.11, 0);
+            this.playTone(440, 620, 0.08, "square", 0.05, 0.03);
+          }
+
+          blockHit() {
+            this.playTone(330, 520, 0.09, "square", 0.07, 0);
+          }
+
+          powerup() {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+            notes.forEach((n, idx) => this.playTone(n, n, 0.08, "triangle", 0.09, idx * 0.065));
+          }
+
+          correct() {
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((n, idx) => this.playTone(n, n, 0.11, "square", 0.07, idx * 0.07));
+          }
+
+          wrong() {
+            this.playTone(240, 180, 0.16, "sawtooth", 0.07, 0);
+            this.playTone(170, 110, 0.24, "sawtooth", 0.07, 0.15);
+          }
+
+          hurt() {
+            this.playTone(320, 95, 0.22, "sawtooth", 0.09, 0);
+          }
+
+          levelClear() {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5];
+            notes.forEach((n, idx) => this.playTone(n, n, 0.13, "square", 0.07, idx * 0.1));
+          }
+
+          victory() {
+            const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1046.5, 1567.98];
+            notes.forEach((n, idx) => this.playTone(n, n, 0.18, "triangle", 0.09, idx * 0.11));
+          }
+
+          gameOver() {
+            const notes = [392.0, 349.23, 329.63, 261.63];
+            notes.forEach((n, idx) => this.playTone(n, n * 0.94, 0.24, "sawtooth", 0.07, idx * 0.2));
+          }
+
+          startBgm() {
+            if (this.bgmTimer) return;
+            const bassPattern = [130.81, 130.81, 164.81, 196.0, 146.83, 146.83, 174.61, 196.0];
+            this.bgmTimer = window.setInterval(() => {
+              if (this.muted || document.body.dataset.state !== "playing") return;
+              const freq = bassPattern[this.bgmStep % bassPattern.length];
+              this.playTone(freq, freq * 0.98, 0.11, "triangle", 0.025);
+              this.bgmStep++;
+            }, 240);
+          }
+
+          stopBgm() {
+            if (this.bgmTimer) {
+              clearInterval(this.bgmTimer);
+              this.bgmTimer = null;
+            }
+          }
+        }
+
+        const audio = new RetroAudio();
+
+        /* =====================================================================
+         * 3. PIXEL ART SPRITE CACHE (Offscreen Canvas Sprites)
+         * ===================================================================== */
+        function createPixelSprite(rows, palette, scale = 2) {
+          const h = rows.length;
+          const w = rows[0].length;
+          const c = document.createElement("canvas");
+          c.width = w * scale;
+          c.height = h * scale;
+          const g = c.getContext("2d");
+          g.imageSmoothingEnabled = false;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const ch = rows[y][x];
+              if (ch !== "." && palette[ch]) {
+                g.fillStyle = palette[ch];
+                g.fillRect(x * scale, y * scale, scale, scale);
+              }
+            }
+          }
+          return c;
+        }
+
+        const PLAYER_PAL = {
+          H: "#15803d", // cap green
+          L: "#4ade80", // cap highlight
+          K: "#1e293b", // hair/boots/eyes
+          S: "#fed7aa", // skin
+          V: "#f59e0b", // field vest
+          B: "#0284c7", // shirt/pants
+          W: "#f8fafc"
+        };
+
+        const SPRITES = {
+          playerIdle: createPixelSprite(
+            [
+              "...HHHHH....",
+              "..HHHHHHH...",
+              "..HLLLLHH...",
+              "..KKKKKKK...",
+              "..KSSKSSK...",
+              "..KSSSSSK...",
+              "...SSSSS....",
+              "..BVVVVVB...",
+              ".BBVVVVVBB..",
+              ".SSVVVVVSS..",
+              "..BBBBBBB...",
+              "..BBB.BBB...",
+              "..KKK.KKK...",
+              "..KKK.KKK..."
+            ],
+            PLAYER_PAL,
+            2
+          ),
+          playerWalk1: createPixelSprite(
+            [
+              "...HHHHH....",
+              "..HHHHHHH...",
+              "..HLLLLHH...",
+              "..KKKKKKK...",
+              "..KSSKSSK...",
+              "..KSSSSSK...",
+              "...SSSSS....",
+              "..BVVVVVB...",
+              ".BBVVVVVBB..",
+              ".SSVVVVVSS..",
+              "..BBBBBBB...",
+              ".BBB...BBB..",
+              ".KKK....KKK.",
+              "............"
+            ],
+            PLAYER_PAL,
+            2
+          ),
+          playerWalk2: createPixelSprite(
+            [
+              "...HHHHH....",
+              "..HHHHHHH...",
+              "..HLLLLHH...",
+              "..KKKKKKK...",
+              "..KSSKSSK...",
+              "..KSSSSSK...",
+              "...SSSSS....",
+              "..BVVVVVB...",
+              "..BVVVVVB...",
+              "..SVVVVVS...",
+              "..BBBBBBB...",
+              "...BB.BB....",
+              "...KK.KK....",
+              "..KKK.KKK..."
+            ],
+            PLAYER_PAL,
+            2
+          ),
+          playerJump: createPixelSprite(
+            [
+              "...HHHHH....",
+              "..HHHHHHH...",
+              "..HLLLLHH...",
+              "..KKKKKKK...",
+              "..KSSKSSK...",
+              "..KSSSSSK...",
+              "..SSVVVSS...",
+              ".BBVVVVVBB..",
+              ".BBVVVVVBB..",
+              "..BBBBBBB...",
+              ".BBB...BBB..",
+              ".KKK....KKK.",
+              "............",
+              "............"
+            ],
+            PLAYER_PAL,
+            2
+          ),
+          plastic: createPixelSprite(
+            [
+              "....PPPP....",
+              "..PPCCCCPP..",
+              ".PCCWWWWCCP.",
+              ".PCKKKKKKCP.",
+              ".PCKWKKWKCP.",
+              "PPCCCCCCCCPP",
+              "PCCCCCCCCCCP",
+              ".PPPP..PPPP.",
+              "..KK....KK.."
+            ],
+            { P: "#94a3b8", C: "#e2e8f0", W: "#ffffff", K: "#0f172a" },
+            2
+          ),
+          ideonella: createPixelSprite(
+            [
+              "...MMMMMM...",
+              ".MMLLLLLLMM.",
+              "MLWWLLLLWWLM",
+              "MLWKLLLLKWLM",
+              "MLLLLLLLLLLM",
+              ".MMLLLLLLMM.",
+              "MM.MMMMMM.MM",
+              "M..M....M..M"
+            ],
+            { M: "#7e22ce", L: "#c084fc", W: "#ffffff", K: "#0f172a" },
+            2
+          ),
+          pathogen: createPixelSprite(
+            [
+              ".R..RRRR..R.",
+              "..RRRRRRRR..",
+              ".RYYRRRRYYR.",
+              "RRWKRRRRKWRR",
+              "RRRRRRRRRRRR",
+              ".GGGGGGGGGG.",
+              ".GCCCCCCCCG.",
+              "..GG....GG.."
+            ],
+            { R: "#dc2626", Y: "#fde047", W: "#ffffff", K: "#0f172a", G: "#65a30d", C: "#cbd5e1" },
+            2
+          ),
+          sensor: createPixelSprite(
+            [
+              "....CCCC....",
+              "...CWWWWC...",
+              "..CCGGGGCC..",
+              ".CCGYYYYGCC.",
+              ".CCGYKKYGCC.",
+              "..CCGGGGCC..",
+              "...BBBBBB...",
+              "...BBBBBB..."
+            ],
+            { C: "#38bdf8", W: "#e0f2fe", G: "#0284c7", Y: "#facc15", K: "#0f172a", B: "#1e3a8a" },
+            2
+          )
+        };
+
+        /* =====================================================================
+         * 4. GAME STATE & ENGINE
+         * ===================================================================== */
+        const canvas = document.getElementById("game-canvas");
+        const ctx = canvas.getContext("2d");
+        ctx.imageSmoothingEnabled = false;
+
+        const MAX_PARTICLES = 120;
+        const particles = Array.from({ length: MAX_PARTICLES }, () => ({
+          active: false,
+          x: 0,
+          y: 0,
+          vx: 0,
+          vy: 0,
+          life: 0,
+          maxLife: 1,
+          size: 4,
+          color: "#ffffff"
+        }));
+        let particleCursor = 0;
+
+        function spawnParticles(x, y, count, color, speed = 110) {
+          for (let i = 0; i < count; i++) {
+            const p = particles[particleCursor];
+            particleCursor = (particleCursor + 1) % MAX_PARTICLES;
+            const angle = -Math.PI * Math.random();
+            const spd = speed * (0.4 + Math.random() * 0.8);
+            p.active = true;
+            p.x = x;
+            p.y = y;
+            p.vx = Math.cos(angle) * spd * (Math.random() > 0.5 ? 1 : -1);
+            p.vy = Math.sin(angle) * spd - 40;
+            p.life = 0.35 + Math.random() * 0.3;
+            p.maxLife = p.life;
+            p.size = 3 + Math.floor(Math.random() * 3);
+            p.color = color;
+          }
+        }
+
+        const floatingTexts = [];
+        function addFloatingText(x, y, text, color = "#fde047") {
+          floatingTexts.push({ x, y, text, color, life: 0.9 });
+        }
+
+        const state = {
+          mode: "title", // 'title' | 'playing' | 'paused' | 'gameover'
+          activeModal: null, // null | 'instructions' | 'quiz' | 'decision' | 'pause' | 'apa' | 'end'
+          levelIndex: 0, // 0, 1, 2
+          score: 0,
+          coins: 0,
+          balance: START_BALANCE,
+          correctAnswers: 0,
+          totalQuestionsAnswered: 0,
+          sensorTimer: 0,
+          cameraX: 0,
+          worldCols: 94,
+          worldRows: 11,
+          hitstopTimer: 0,
+          trauma: 0,
+          titlePanX: 0,
+          ambientTime: 0,
+          grid: [],
+          blockMeta: {}, // key "r,c" -> { type, used, bounceY, qIdx }
+          collectibles: [],
+          powerups: [],
+          enemies: [],
+          goalCol: 90,
+          lastSafeSpawn: { x: 64, y: 240 },
+          player: {
+            x: 64,
+            y: 240,
+            w: 20,
+            h: 28,
+            vx: 0,
+            vy: 0,
+            facing: 1,
+            onGround: false,
+            coyoteTimer: 0,
+            jumpBuffer: 0,
+            invulnTimer: 0,
+            walkDist: 0,
+            scaleX: 1,
+            scaleY: 1
+          },
+          currentQuizBlockKey: null,
+          currentQuizData: null,
+          finalDecisionDone: false,
+          endReason: "victory",
+          touchVisible: false
+        };
+
+        const input = {
+          left: false,
+          right: false,
+          jumpHeld: false,
+          jumpJustPressed: false,
+          jumpReleased: false
+        };
+
+        /* =====================================================================
+         * 5. LEVEL LOADER & RESET
+         * ===================================================================== */
+        function loadLevel(idx) {
+          state.levelIndex = idx;
+          const rows = LEVEL_STRINGS[idx];
+          state.worldRows = rows.length;
+          state.worldCols = rows[0].length;
+          state.grid = [];
+          state.blockMeta = {};
+          state.collectibles = [];
+          state.powerups = [];
+          state.enemies = [];
+          floatingTexts.length = 0;
+          for (const p of particles) p.active = false;
+
+          let qCounter = 0;
+          const levelQuestions = QUESTIONS_BY_LEVEL[idx + 1];
+
+          for (let r = 0; r < state.worldRows; r++) {
+            const rowArr = [];
+            for (let c = 0; c < state.worldCols; c++) {
+              const ch = rows[r][c];
+              if (ch === "C") {
+                state.collectibles.push({
+                  x: c * TILE + 8,
+                  y: r * TILE + 6,
+                  w: 16,
+                  h: 20,
+                  collected: false,
+                  phase: c * 0.6
+                });
+                rowArr.push(".");
+              } else if (ch === "F") {
+                state.goalCol = c;
+                rowArr.push(".");
+              } else if (ch === "?" || ch === "U" || ch === "B") {
+                const key = `${r},${c}`;
+                state.blockMeta[key] = {
+                  type: ch,
+                  used: false,
+                  bounceY: 0,
+                  qIdx: ch === "?" ? qCounter++ % levelQuestions.length : -1
+                };
+                rowArr.push(ch);
+              } else {
+                rowArr.push(ch);
+              }
+            }
+            state.grid.push(rowArr);
+          }
+
+          const enemyDefs = LEVEL_ENEMIES[idx + 1] || [];
+          for (const ed of enemyDefs) {
+            const baseX = ed.col * TILE + 4;
+            const baseY = ed.row * TILE + 6;
+            state.enemies.push({
+              type: ed.type,
+              x: baseX,
+              y: baseY,
+              baseY,
+              w: 24,
+              h: ed.type === "plastic" ? 18 : 22,
+              vx: ed.type === "ideonella" ? -75 : ed.type === "plastic" ? -52 : ed.type === "pathogen" ? -58 : 0,
+              vy: 0,
+              dir: -1,
+              phase: ed.col * 0.7,
+              hopTimer: 0.8 + (ed.col % 3) * 0.3,
+              dead: false,
+              deadTimer: 0
+            });
+          }
+
+          state.player.x = 64;
+          state.player.y = 8 * TILE - state.player.h;
+          state.player.vx = 0;
+          state.player.vy = 0;
+          state.player.facing = 1;
+          state.player.onGround = false;
+          state.player.coyoteTimer = 0;
+          state.player.jumpBuffer = 0;
+          state.player.invulnTimer = 0.6;
+          state.player.scaleX = 1;
+          state.player.scaleY = 1;
+          state.lastSafeSpawn = { x: state.player.x, y: state.player.y };
+          state.cameraX = 0;
+          updateHud();
+        }
+
+        function startNewRun(startLevelIdx = 0) {
+          state.score = 0;
+          state.coins = 0;
+          state.balance = START_BALANCE;
+          state.correctAnswers = 0;
+          state.totalQuestionsAnswered = 0;
+          state.sensorTimer = 0;
+          state.finalDecisionDone = false;
+          loadLevel(startLevelIdx);
+          closeAllModals();
+          setMode("playing");
+          clearInputs();
+          audio.ensureCtx();
+          audio.startBgm();
+          if (document.activeElement && document.activeElement.blur) {
+            document.activeElement.blur();
+          }
+        }
+
+        function setMode(newMode) {
+          state.mode = newMode;
+          document.body.dataset.state = newMode;
+        }
+
+        function clearInputs() {
+          input.left = false;
+          input.right = false;
+          input.jumpHeld = false;
+          input.jumpJustPressed = false;
+          input.jumpReleased = false;
+          document.querySelectorAll(".touch-btn").forEach((b) => b.classList.remove("pressed"));
+        }
+
+        /* =====================================================================
+         * 6. HUD & MODALS MANAGEMENT
+         * ===================================================================== */
+        const elScore = document.getElementById("hud-score");
+        const elCoins = document.getElementById("hud-coins");
+        const elBalText = document.getElementById("hud-balance-text");
+        const elBalFill = document.getElementById("hud-balance-fill");
+        const elBalGhost = document.getElementById("hud-balance-ghost");
+        const elWorld = document.getElementById("hud-world");
+        const elSensor = document.getElementById("hud-sensor");
+        const elSensorTime = document.getElementById("hud-sensor-time");
+
+        function updateHud() {
+          elScore.textContent = String(Math.round(state.score)).padStart(6, "0");
+          elCoins.textContent = String(Math.round(state.coins)).padStart(2, "0");
+          const bal = clamp(Math.round(state.balance), 0, 100);
+          const status = getBalanceStatus(bal);
+          elBalText.textContent = `${bal}% · ${status.label}`;
+          elBalText.className = `hud-balance-status ${status.cls}`;
+          const scale = bal / 100;
+          elBalFill.style.transform = `scaleX(${scale})`;
+          elBalGhost.style.transform = `scaleX(${scale})`;
+          elBalFill.style.backgroundColor = bal >= 75 ? "#22c55e" : bal >= 40 ? "#f59e0b" : "#ef4444";
+          elWorld.textContent = LEVEL_META[state.levelIndex].world;
+
+          if (state.sensorTimer > 0) {
+            elSensor.classList.add("active");
+            elSensorTime.textContent = `${Math.ceil(state.sensorTimer)}s`;
+          } else {
+            elSensor.classList.remove("active");
+          }
+        }
+
+        function closeAllModals() {
+          document.querySelectorAll(".modal-backdrop").forEach((m) => m.classList.remove("open"));
+          state.activeModal = null;
+        }
+
+        function openModal(id, modalName) {
+          closeAllModals();
+          document.getElementById(id).classList.add("open");
+          state.activeModal = modalName;
+        }
+
+        function populateApaLists() {
+          const html = APA_REFERENCES.map((ref) => `<li>${ref}</li>`).join("");
+          document.getElementById("apa-modal-list").innerHTML = html;
+          document.getElementById("end-apa-list").innerHTML = html;
+        }
+        populateApaLists();
+
+        function openApaModal() {
+          if (state.mode === "playing") {
+            setMode("paused");
+          }
+          clearInputs();
+          openModal("modal-apa", "apa");
+        }
+
+        function openPauseModal() {
+          if (state.mode !== "playing") return;
+          setMode("paused");
+          clearInputs();
+          openModal("modal-pause", "pause");
+        }
+
+        function resumeFromModal() {
+          const returnMode = state.mode === "title" ? "title" : "playing";
+          closeAllModals();
+          setMode(returnMode);
+          clearInputs();
+        }
+
+        function openQuizModal(blockKey, qIdx) {
+          const levelNum = state.levelIndex + 1;
+          const q = QUESTIONS_BY_LEVEL[levelNum][qIdx];
+          state.currentQuizBlockKey = blockKey;
+          state.currentQuizData = q;
+
+          setMode("paused");
+          clearInputs();
+
+          document.getElementById("quiz-topic").textContent = `MUNDO ${LEVEL_META[state.levelIndex].world} · ${q.topic}`;
+          document.getElementById("quiz-question-text").innerHTML = q.question;
+
+          const optionsEl = document.getElementById("quiz-options");
+          optionsEl.innerHTML = "";
+          const fbEl = document.getElementById("quiz-feedback");
+          fbEl.style.display = "none";
+          document.getElementById("btn-quiz-continue").style.display = "none";
+
+          const letters = ["A", "B", "C"];
+          q.options.forEach((opt, i) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "quiz-option";
+            btn.innerHTML = `<span class="quiz-letter">${letters[i]}.</span><span>${opt}</span>`;
+            btn.addEventListener("click", () => handleQuizAnswer(i, btn));
+            optionsEl.appendChild(btn);
+          });
+
+          openModal("modal-quiz", "quiz");
+        }
+
+        function handleQuizAnswer(selectedIdx, selectedBtn) {
+          const q = state.currentQuizData;
+          if (!q) return;
+          const optionBtns = Array.from(document.querySelectorAll("#quiz-options .quiz-option"));
+          optionBtns.forEach((b, i) => {
+            b.disabled = true;
+            if (i === q.correctIndex) b.classList.add("is-correct");
+          });
+
+          state.totalQuestionsAnswered++;
+          const isCorrect = selectedIdx === q.correctIndex;
+          const fbEl = document.getElementById("quiz-feedback");
+          const fbHead = document.getElementById("quiz-feedback-head");
+          const fbBody = document.getElementById("quiz-feedback-body");
+
+          if (isCorrect) {
+            state.correctAnswers++;
+            state.score += 300;
+            state.balance = applyBalanceDelta(state.balance, 15);
+            audio.correct();
+            fbEl.className = "quiz-feedback fb-good";
+            fbHead.textContent = "¡RESPUESTA CORRECTA! +300 PTS · +15% EQUILIBRIO DEL MANGLAR";
+          } else {
+            selectedBtn.classList.add("is-wrong");
+            state.balance = applyBalanceDelta(state.balance, -15);
+            audio.wrong();
+            fbEl.className = "quiz-feedback fb-bad";
+            fbHead.textContent = "RESPUESTA INCORRECTA · -15% EQUILIBRIO DEL MANGLAR";
+          }
+
+          fbBody.innerHTML = q.explanation;
+          fbEl.style.display = "block";
+          document.getElementById("btn-quiz-continue").style.display = "inline-flex";
+          updateHud();
+
+          if (state.balance <= 0) {
+            document.getElementById("btn-quiz-continue").textContent = "VER RESULTADO";
+          } else {
+            document.getElementById("btn-quiz-continue").textContent = "CONTINUAR";
+          }
+        }
+
+        function openFinalDecisionModal() {
+          setMode("paused");
+          clearInputs();
+          const container = document.getElementById("decision-options");
+          container.innerHTML = "";
+          document.getElementById("decision-feedback").style.display = "none";
+          document.getElementById("btn-decision-retry").style.display = "none";
+          document.getElementById("btn-decision-finish").style.display = "none";
+
+          FINAL_DECISION_OPTIONS.forEach((opt) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "quiz-option";
+            btn.innerHTML = `<span class="quiz-letter">Opción ${opt.id}.</span><span>${opt.label}</span>`;
+            btn.addEventListener("click", () => handleFinalDecision(opt, btn));
+            container.appendChild(btn);
+          });
+
+          openModal("modal-decision", "decision");
+        }
+
+        function handleFinalDecision(opt, clickedBtn) {
+          const btns = Array.from(document.querySelectorAll("#decision-options .quiz-option"));
+          btns.forEach((b) => (b.disabled = true));
+          if (opt.isOptimal) {
+            clickedBtn.classList.add("is-correct");
+            audio.victory();
+          } else {
+            clickedBtn.classList.add("is-wrong");
+            audio.wrong();
+          }
+
+          state.balance = applyBalanceDelta(state.balance, opt.balanceDelta);
+          state.score += opt.scoreDelta;
+          updateHud();
+
+          const fbEl = document.getElementById("decision-feedback");
+          fbEl.className = opt.isOptimal ? "quiz-feedback fb-good" : "quiz-feedback fb-bad";
+          document.getElementById("decision-feedback-head").textContent = opt.headline;
+          document.getElementById("decision-feedback-body").innerHTML = opt.feedback;
+          fbEl.style.display = "block";
+
+          document.getElementById("btn-decision-retry").style.display = opt.isOptimal ? "none" : "inline-flex";
+          document.getElementById("btn-decision-finish").style.display = "inline-flex";
+        }
+
+        function showEndScreen(reason) {
+          state.endReason = reason;
+          setMode("gameover");
+          clearInputs();
+
+          const card = document.getElementById("end-card");
+          const heading = document.getElementById("end-heading");
+          const subtitle = document.getElementById("end-subtitle");
+          const learningsWrap = document.getElementById("end-learnings-wrap");
+          const apaWrap = document.getElementById("end-apa-wrap");
+
+          if (reason === "victory") {
+            card.className = "modal-card card-victory";
+            heading.textContent = "¡MISIÓN CUMPLIDA! El Manglar Resiste";
+            subtitle.textContent =
+              "Completaste los 3 mundos del estuario y entregaste tu recomendación científica al Comité Ambiental.";
+            learningsWrap.style.display = "block";
+            apaWrap.style.display = "block";
+            document.getElementById("end-learnings").innerHTML = KEY_LEARNINGS.map((l) => `<li>${l}</li>`).join("");
+            audio.victory();
+          } else {
+            card.className = "modal-card card-danger";
+            heading.textContent = "COLAPSO ECOLÓGICO DEL MANGLAR";
+            subtitle.textContent =
+              "El Índice de Equilibrio del Manglar llegó a 0%. Las alteraciones en los ciclos biogeoquímicos y la hipoxia impidieron sostener la red trófica. ¡Inténtalo de nuevo!";
+            learningsWrap.style.display = "block";
+            apaWrap.style.display = "block";
+            document.getElementById("end-learnings").innerHTML = KEY_LEARNINGS.slice(0, 3)
+              .map((l) => `<li>${l}</li>`)
+              .join("");
+            audio.gameOver();
+          }
+
+          document.getElementById("end-score").textContent = String(Math.round(state.score)).padStart(6, "0");
+          document.getElementById("end-balance").textContent = `${clamp(Math.round(state.balance), 0, 100)}%`;
+          document.getElementById("end-samples").textContent = `${state.coins} · ${state.correctAnswers}/${state.totalQuestionsAnswered}`;
+
+          openModal("modal-end", "end");
+        }
+
+        /* =====================================================================
+         * 7. PHYSICS, COLLISIONS & WORLD SIMULATION
+         * ===================================================================== */
+        function isSolidTile(ch) {
+          return ch === "#" || ch === "=" || ch === "P" || ch === "B" || ch === "?" || ch === "U";
+        }
+
+        function getTile(r, c) {
+          if (r < 0 || r >= state.worldRows || c < 0 || c >= state.worldCols) return ".";
+          return state.grid[r][c];
+        }
+
+        function triggerBlockFromBelow(r, c) {
+          const key = `${r},${c}`;
+          const meta = state.blockMeta[key];
+          if (!meta) return;
+
+          meta.bounceY = -8;
+          if (meta.type === "B") {
+            audio.blockHit();
+            spawnParticles(c * TILE + 16, r * TILE + 16, 6, "#d97706", 90);
+            return;
+          }
+
+          if (meta.used) {
+            audio.blockHit();
+            return;
+          }
+
+          meta.used = true;
+          if (meta.type === "U") {
+            audio.powerup();
+            state.powerups.push({
+              x: c * TILE + 6,
+              y: (r - 1) * TILE + 6,
+              w: 20,
+              h: 20,
+              vx: 75,
+              vy: -140,
+              collected: false
+            });
+            spawnParticles(c * TILE + 16, r * TILE, 10, "#38bdf8", 120);
+            addFloatingText(c * TILE, r * TILE - 10, "SENSOR!", "#7dd3fc");
+          } else if (meta.type === "?") {
+            audio.blockHit();
+            spawnParticles(c * TILE + 16, r * TILE, 10, "#facc15", 120);
+            openQuizModal(key, meta.qIdx);
+          }
+        }
+
+        function hurtPlayer(amount, label) {
+          if (state.player.invulnTimer > 0) return;
+          if (state.sensorTimer > 0) return;
+
+          state.balance = applyBalanceDelta(state.balance, -amount);
+          state.player.invulnTimer = 1.4;
+          state.player.vy = -280;
+          state.hitstopTimer = 0.05;
+          state.trauma = 0.45;
+          audio.hurt();
+          spawnParticles(state.player.x + 10, state.player.y + 14, 14, "#ef4444", 140);
+          addFloatingText(state.player.x, state.player.y - 8, label || `-${amount}%`, "#f87171");
+          updateHud();
+
+          if (state.balance <= 0) {
+            showEndScreen("defeat");
+          }
+        }
+
+        function resolveGridHorizontal(ent) {
+          const topR = Math.floor((ent.y + 2) / TILE);
+          const botR = Math.floor((ent.y + ent.h - 2) / TILE);
+          const leftC = Math.floor(ent.x / TILE);
+          const rightC = Math.floor((ent.x + ent.w) / TILE);
+
+          for (let r = topR; r <= botR; r++) {
+            for (let c = leftC; c <= rightC; c++) {
+              if (isSolidTile(getTile(r, c))) {
+                if (ent.vx > 0) {
+                  ent.x = c * TILE - ent.w - 0.01;
+                  ent.vx = 0;
+                  return "right";
+                } else if (ent.vx < 0) {
+                  ent.x = (c + 1) * TILE + 0.01;
+                  ent.vx = 0;
+                  return "left";
+                }
+              }
+            }
+          }
+          return null;
+        }
+
+        function resolveGridVertical(ent, isPlayer = false) {
+          const leftC = Math.floor((ent.x + 2) / TILE);
+          const rightC = Math.floor((ent.x + ent.w - 2) / TILE);
+          const topR = Math.floor(ent.y / TILE);
+          const botR = Math.floor((ent.y + ent.h) / TILE);
+          let grounded = false;
+
+          for (let r = topR; r <= botR; r++) {
+            for (let c = leftC; c <= rightC; c++) {
+              if (isSolidTile(getTile(r, c))) {
+                if (ent.vy > 0) {
+                  ent.y = r * TILE - ent.h;
+                  if (isPlayer && !ent.onGround && ent.vy > 180) {
+                    ent.scaleX = 1.22;
+                    ent.scaleY = 0.78;
+                    spawnParticles(ent.x + ent.w / 2, ent.y + ent.h, 4, "#a16207", 60);
+                  }
+                  ent.vy = 0;
+                  grounded = true;
+                } else if (ent.vy < 0) {
+                  ent.y = (r + 1) * TILE + 0.01;
+                  ent.vy = 0;
+                  if (isPlayer) {
+                    const centerC = Math.floor((ent.x + ent.w / 2) / TILE);
+                    if (isSolidTile(getTile(r, centerC))) {
+                      triggerBlockFromBelow(r, centerC);
+                    } else {
+                      triggerBlockFromBelow(r, c);
+                    }
+                  }
+                }
+              }
+            }
+          }
+          ent.onGround = grounded;
+        }
+
+        function updateWorld(dt) {
+          state.ambientTime += dt;
+
+          // Update bouncing block offsets
+          for (const key in state.blockMeta) {
+            const bm = state.blockMeta[key];
+            if (bm.bounceY < 0) {
+              bm.bounceY = Math.min(0, bm.bounceY + 48 * dt);
+            }
+          }
+
+          // Update particles (zero GC)
+          for (const p of particles) {
+            if (!p.active) continue;
+            p.life -= dt;
+            if (p.life <= 0) {
+              p.active = false;
+              continue;
+            }
+            p.vy += 420 * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+          }
+
+          for (let i = floatingTexts.length - 1; i >= 0; i--) {
+            floatingTexts[i].y -= 28 * dt;
+            floatingTexts[i].life -= dt;
+            if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+          }
+
+          if (state.trauma > 0) {
+            state.trauma = Math.max(0, state.trauma - 1.8 * dt);
+          }
+
+          if (state.hitstopTimer > 0) {
+            state.hitstopTimer = Math.max(0, state.hitstopTimer - dt);
+            return;
+          }
+
+          if (state.mode === "title") {
+            state.titlePanX = (state.titlePanX + 26 * dt) % (TILE * 16);
+            return;
+          }
+
+          if (state.mode !== "playing") return;
+
+          // Sensor Power-Up Timer
+          if (state.sensorTimer > 0) {
+            state.sensorTimer = Math.max(0, state.sensorTimer - dt);
+            updateHud();
+          }
+
+          const p = state.player;
+          if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+
+          // Squash & Stretch exponential damping back to 1
+          p.scaleX += (1 - p.scaleX) * Math.min(1, dt * 14);
+          p.scaleY += (1 - p.scaleY) * Math.min(1, dt * 14);
+
+          const kin = stepPlayerKinematics(p, input, dt);
+          p.vx = kin.vx;
+          p.vy = kin.vy;
+          p.facing = kin.facing;
+          p.coyoteTimer = kin.coyoteTimer;
+          p.jumpBuffer = kin.jumpBuffer;
+          if (kin.jumped) {
+            p.scaleX = 0.85;
+            p.scaleY = 1.18;
+            p.onGround = false;
+            audio.jump();
+            spawnParticles(p.x + p.w / 2, p.y + p.h, 4, "#e2e8f0", 70);
+          }
+
+          // Clear single-frame edge flags
+          input.jumpJustPressed = false;
+          input.jumpReleased = false;
+
+          // Horizontal move & clamp to world
+          p.x += p.vx * dt;
+          p.x = clamp(p.x, 4, state.worldCols * TILE - p.w - 4);
+          resolveGridHorizontal(p);
+          if (p.onGround) {
+            p.walkDist += Math.abs(p.vx * dt);
+          }
+
+          // Vertical move
+          p.y += p.vy * dt;
+          resolveGridVertical(p, true);
+
+          // Track safe ground checkpoint
+          if (p.onGround && p.y <= 9 * TILE) {
+            state.lastSafeSpawn = { x: p.x, y: p.y };
+          }
+
+          // Water / Estuary Abyss check
+          if (p.y > state.worldRows * TILE - 12) {
+            state.balance = applyBalanceDelta(state.balance, -20);
+            audio.hurt();
+            state.trauma = 0.5;
+            spawnParticles(p.x + 10, state.worldRows * TILE - 28, 14, "#38bdf8", 140);
+            updateHud();
+            if (state.balance <= 0) {
+              showEndScreen("defeat");
+              return;
+            }
+            p.x = state.lastSafeSpawn.x;
+            p.y = state.lastSafeSpawn.y - 6;
+            p.vx = 0;
+            p.vy = 0;
+            p.invulnTimer = 1.5;
+            addFloatingText(p.x, p.y - 10, "-20% CAÍDA", "#f87171");
+          }
+
+          // Collectibles
+          for (const c of state.collectibles) {
+            if (!c.collected && aabbOverlap(p, c)) {
+              c.collected = true;
+              state.coins++;
+              state.score += 100;
+              audio.coin();
+              spawnParticles(c.x + 8, c.y + 8, 6, "#facc15", 95);
+              addFloatingText(c.x, c.y - 6, "+100", "#facc15");
+              updateHud();
+            }
+          }
+
+          // Power-ups ("Sensor Biogeoquímico")
+          for (const pu of state.powerups) {
+            if (pu.collected) continue;
+            pu.vy = Math.min(MAX_FALL_VY, pu.vy + GRAVITY * dt);
+            pu.x += pu.vx * dt;
+            if (resolveGridHorizontal(pu)) pu.vx = -pu.vx;
+            pu.y += pu.vy * dt;
+            resolveGridVertical(pu, false);
+
+            if (aabbOverlap(p, pu)) {
+              pu.collected = true;
+              state.sensorTimer = 10;
+              state.score += 500;
+              audio.powerup();
+              spawnParticles(pu.x + 10, pu.y + 10, 16, "#38bdf8", 130);
+              addFloatingText(pu.x, pu.y - 10, "SENSOR BIOGEOQUÍMICO!", "#7dd3fc");
+              updateHud();
+            }
+          }
+
+          // Enemies (4 distinct policies)
+          for (const e of state.enemies) {
+            if (e.dead) {
+              e.deadTimer -= dt;
+              continue;
+            }
+            if (Math.abs(e.x - p.x) > VIEW_W * 1.2) continue;
+
+            if (e.type === "n2o" || e.type === "no2") {
+              // Vertical sinusoidal toxic gas vents
+              e.phase += dt * 2.3;
+              e.y = e.baseY - 42 + Math.sin(e.phase) * 44;
+            } else {
+              // Ground/platform enemies
+              if (e.type === "ideonella") {
+                const sameTier = Math.abs(e.y - p.y) < 36;
+                const dist = p.x - e.x;
+                if (sameTier && Math.abs(dist) < 160) {
+                  e.dir = dist > 0 ? 1 : -1;
+                  e.vx = e.dir * 112;
+                } else {
+                  e.vx = e.dir * 68;
+                }
+              } else if (e.type === "pathogen") {
+                e.hopTimer -= dt;
+                if (e.hopTimer <= 0 && e.onGround) {
+                  e.vy = -290;
+                  e.onGround = false;
+                  e.hopTimer = 1.15;
+                }
+                e.vx = e.dir * 62;
+              } else {
+                // Plastic patroller
+                e.vx = e.dir * 52;
+              }
+
+              e.vy = Math.min(MAX_FALL_VY, e.vy + GRAVITY * dt);
+              e.x += e.vx * dt;
+              const hitWall = resolveGridHorizontal(e);
+              if (hitWall) {
+                e.dir = hitWall === "right" ? -1 : 1;
+              }
+              e.y += e.vy * dt;
+              resolveGridVertical(e, false);
+
+              // Edge check for patrollers so they stay on islands
+              if (e.onGround) {
+                const probeX = e.dir > 0 ? e.x + e.w + 2 : e.x - 2;
+                const probeC = Math.floor(probeX / TILE);
+                const belowR = Math.floor((e.y + e.h + 4) / TILE);
+                if (!isSolidTile(getTile(belowR, probeC))) {
+                  e.dir = -e.dir;
+                }
+              }
+            }
+
+            // Player vs Enemy collision
+            if (aabbOverlap(p, e)) {
+              const isGas = e.type === "n2o" || e.type === "no2";
+              const stompHit = !isGas && p.vy > 0 && p.y + p.h - p.vy * dt <= e.y + 10;
+
+              if (state.sensorTimer > 0 || stompHit) {
+                e.dead = true;
+                e.deadTimer = 0.4;
+                if (stompHit && state.sensorTimer <= 0) {
+                  p.vy = -340;
+                  p.scaleX = 0.88;
+                  p.scaleY = 1.14;
+                }
+                state.score += 150;
+                state.hitstopTimer = 0.035;
+                audio.stomp();
+                spawnParticles(e.x + 12, e.y + 10, 12, isGas ? "#38bdf8" : "#c084fc", 120);
+                addFloatingText(e.x, e.y - 8, "+150", "#4ade80");
+                updateHud();
+              } else {
+                const dmgLabel =
+                  e.type === "n2o"
+                    ? "-15% N₂O!"
+                    : e.type === "no2"
+                    ? "-15% NO₂⁻!"
+                    : e.type === "pathogen"
+                    ? "-15% PATÓGENO"
+                    : "-15% PLÁSTICO";
+                hurtPlayer(15, dmgLabel);
+              }
+            }
+          }
+
+          // Goal Flag / Scientific Station check
+          const goalX = state.goalCol * TILE;
+          if (p.x + p.w >= goalX) {
+            if (state.levelIndex < 2) {
+              audio.levelClear();
+              state.score += 500;
+              addFloatingText(p.x, p.y - 16, "¡MUNDO SUPERADO!", "#4ade80");
+              loadLevel(state.levelIndex + 1);
+            } else {
+              audio.levelClear();
+              openFinalDecisionModal();
+            }
+          }
+
+          // Smooth Camera Tracking
+          const targetCamX = clamp(p.x - VIEW_W * 0.36, 0, state.worldCols * TILE - VIEW_W);
+          state.cameraX += (targetCamX - state.cameraX) * Math.min(1, dt * 10);
+        }
+
+        /* =====================================================================
+         * 8. PIXEL ART CANVAS RENDERER
+         * ===================================================================== */
+        function renderScene() {
+          const theme = LEVEL_META[state.levelIndex].theme;
+          const camX = state.mode === "title" ? state.titlePanX : state.cameraX;
+          const shakeMag = state.trauma * state.trauma * 7;
+          const shakeX = shakeMag ? (Math.random() * 2 - 1) * shakeMag : 0;
+          const shakeY = shakeMag ? (Math.random() * 2 - 1) * shakeMag : 0;
+
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+
+          // Sky Gradient Band (crisp horizontal pixel bands)
+          if (theme === "coastal") {
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(0, 0, VIEW_W, 130);
+            ctx.fillStyle = "#7dd3fc";
+            ctx.fillRect(0, 130, VIEW_W, 120);
+            ctx.fillStyle = "#bae6fd";
+            ctx.fillRect(0, 250, VIEW_W, VIEW_H - 250);
+          } else if (theme === "storm") {
+            ctx.fillStyle = "#1e1b4b";
+            ctx.fillRect(0, 0, VIEW_W, 140);
+            ctx.fillStyle = "#312e81";
+            ctx.fillRect(0, 140, VIEW_W, 120);
+            ctx.fillStyle = "#4c1d95";
+            ctx.fillRect(0, 260, VIEW_W, VIEW_H - 260);
+          } else {
+            ctx.fillStyle = "#475569";
+            ctx.fillRect(0, 0, VIEW_W, 140);
+            ctx.fillStyle = "#64748b";
+            ctx.fillRect(0, 140, VIEW_W, 120);
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillRect(0, 260, VIEW_W, VIEW_H - 260);
+          }
+
+          // Parallax Background Layer 1: Clouds / Gas Haze
+          const cloudColor = theme === "coastal" ? "#f8fafc" : theme === "storm" ? "#6d28d9" : "#cbd5e1";
+          for (let i = 0; i < 7; i++) {
+            const cx = ((i * 150 - camX * 0.22) % (VIEW_W + 140) + (VIEW_W + 140)) % (VIEW_W + 140) - 70;
+            const cy = 44 + (i % 3) * 32;
+            ctx.fillStyle = cloudColor;
+            ctx.fillRect(Math.floor(cx), cy, 48, 14);
+            ctx.fillRect(Math.floor(cx + 10), cy - 8, 28, 8);
+          }
+
+          // Parallax Background Layer 2: Distant Rhizophora Mangroves (anchored prop roots) & Urban Harbor
+          for (let i = 0; i < 10; i++) {
+            const bx = ((i * 96 - camX * 0.45) % (VIEW_W + 120) + (VIEW_W + 120)) % (VIEW_W + 120) - 60;
+            const x = Math.floor(bx);
+            if (theme === "urban" && i % 2 === 0) {
+              ctx.fillStyle = "#334155";
+              ctx.fillRect(x, 188, 44, 150);
+              ctx.fillStyle = "#fde047";
+              ctx.fillRect(x + 8, 200, 6, 8);
+              ctx.fillRect(x + 26, 216, 6, 8);
+            } else {
+              // Rhizophora mangle arched prop roots reaching all the way into water (y=335)
+              ctx.fillStyle = theme === "storm" ? "#3f2e26" : "#5c2b16";
+              ctx.fillRect(x + 18, 216, 10, 120);
+              ctx.fillRect(x + 10, 260, 8, 10);
+              ctx.fillRect(x + 4, 270, 6, 66);
+              ctx.fillRect(x + 28, 260, 8, 10);
+              ctx.fillRect(x + 36, 270, 6, 66);
+              // Layered mangrove canopy
+              ctx.fillStyle = theme === "storm" ? "#0f766e" : "#14532d";
+              ctx.fillRect(x - 4, 196, 54, 28);
+              ctx.fillStyle = theme === "storm" ? "#14b8a6" : "#15803d";
+              ctx.fillRect(x + 4, 182, 38, 22);
+              ctx.fillRect(x + 12, 174, 22, 10);
+            }
+          }
+
+          ctx.translate(Math.floor(-camX + shakeX), Math.floor(shakeY));
+
+          // Estuary Water in bottom row / gaps + drifting microplastic glints
+          const waterY = 9 * TILE + 26;
+          ctx.fillStyle = theme === "storm" ? "#0f766e" : "#0284c7";
+          ctx.fillRect(Math.floor(camX), waterY, VIEW_W + TILE, VIEW_H - waterY + 20);
+          ctx.fillStyle = theme === "storm" ? "#2dd4bf" : "#38bdf8";
+          const waveShift = Math.floor(state.ambientTime * 24) % 16;
+          for (let wx = Math.floor(camX / 16) * 16 - 16; wx < camX + VIEW_W + 32; wx += 16) {
+            ctx.fillRect(wx + waveShift, waterY, 8, 3);
+          }
+
+          // Avicennia germinans pneumatophore shoots on solid mud banks
+          const startDecorC = Math.max(0, Math.floor(camX / TILE) - 1);
+          const endDecorC = Math.min(state.worldCols - 1, Math.ceil((camX + VIEW_W) / TILE) + 1);
+          for (let c = startDecorC; c <= endDecorC; c++) {
+            if (state.grid[9][c] === "#" && state.grid[8][c] === "." && c % 4 === 1) {
+              const px = c * TILE;
+              ctx.fillStyle = "#78350f";
+              ctx.fillRect(px + 6, 9 * TILE - 10, 3, 10);
+              ctx.fillRect(px + 18, 9 * TILE - 14, 3, 14);
+              ctx.fillRect(px + 25, 9 * TILE - 8, 3, 8);
+              ctx.fillStyle = "#22c55e";
+              ctx.fillRect(px + 18, 9 * TILE - 16, 3, 3);
+            }
+          }
+
+          // Visible Tile Bounds
+          const startC = Math.max(0, Math.floor(camX / TILE) - 1);
+          const endC = Math.min(state.worldCols - 1, Math.ceil((camX + VIEW_W) / TILE) + 1);
+
+          // Draw Tiles
+          for (let r = 0; r < state.worldRows; r++) {
+            for (let c = startC; c <= endC; c++) {
+              const ch = state.grid[r][c];
+              if (ch === ".") continue;
+              const x = c * TILE;
+              let y = r * TILE;
+              const bm = state.blockMeta[`${r},${c}`];
+              if (bm && bm.bounceY) y += Math.floor(bm.bounceY);
+
+              if (ch === "#") {
+                // Mangrove mud & root soil
+                const isTop = r === 0 || state.grid[r - 1][c] === ".";
+                ctx.fillStyle = "#5c3a21";
+                ctx.fillRect(x, y, TILE, TILE);
+                ctx.fillStyle = "#3e2723";
+                ctx.fillRect(x + 4, y + 10, 6, 6);
+                ctx.fillRect(x + 18, y + 18, 8, 6);
+                if (isTop) {
+                  ctx.fillStyle = theme === "storm" ? "#0f766e" : "#15803d";
+                  ctx.fillRect(x, y, TILE, 7);
+                  ctx.fillStyle = theme === "storm" ? "#2dd4bf" : "#22c55e";
+                  ctx.fillRect(x, y, TILE, 3);
+                }
+              } else if (ch === "=") {
+                // Elevated Rhizophora root-bridge platform
+                ctx.fillStyle = "#7c2d12";
+                ctx.fillRect(x, y, TILE, 14);
+                ctx.fillStyle = "#b45309";
+                ctx.fillRect(x, y, TILE, 4);
+                ctx.fillStyle = "#451a03";
+                ctx.fillRect(x + 6, y + 6, 4, 8);
+                ctx.fillRect(x + 20, y + 6, 4, 8);
+              } else if (ch === "P") {
+                // Rhizophora / Avicennia pipe-like root column
+                ctx.fillStyle = "#78350f";
+                ctx.fillRect(x + 2, y, TILE - 4, TILE);
+                ctx.fillStyle = "#a16207";
+                ctx.fillRect(x + 6, y, 6, TILE);
+                const isCap = r > 0 && state.grid[r - 1][c] !== "P";
+                if (isCap) {
+                  ctx.fillStyle = "#15803d";
+                  ctx.fillRect(x, y, TILE, 10);
+                  ctx.fillStyle = "#4ade80";
+                  ctx.fillRect(x + 2, y + 2, TILE - 4, 3);
+                }
+              } else if (ch === "B") {
+                // Brick block
+                ctx.fillStyle = "#92400e";
+                ctx.fillRect(x, y, TILE, TILE);
+                ctx.fillStyle = "#d97706";
+                ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+                ctx.fillStyle = "#451a03";
+                ctx.fillRect(x, y + 15, TILE, 2);
+                ctx.fillRect(x + 15, y, 2, 16);
+                ctx.fillRect(x + 7, y + 16, 2, 16);
+                ctx.fillRect(x + 23, y + 16, 2, 16);
+              } else if (ch === "?" || ch === "U") {
+                const used = bm && bm.used;
+                if (used) {
+                  ctx.fillStyle = "#475569";
+                  ctx.fillRect(x, y, TILE, TILE);
+                  ctx.fillStyle = "#334155";
+                  ctx.fillRect(x + 3, y + 3, TILE - 6, TILE - 6);
+                } else {
+                  const pulse = Math.sin(state.ambientTime * 6) > 0;
+                  ctx.fillStyle = ch === "U" ? "#0284c7" : "#b45309";
+                  ctx.fillRect(x, y, TILE, TILE);
+                  ctx.fillStyle = ch === "U" ? (pulse ? "#38bdf8" : "#0ea5e9") : pulse ? "#facc15" : "#f59e0b";
+                  ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+                  // Corner rivets
+                  ctx.fillStyle = "#451a03";
+                  ctx.fillRect(x + 4, y + 4, 3, 3);
+                  ctx.fillRect(x + TILE - 7, y + 4, 3, 3);
+                  ctx.fillRect(x + 4, y + TILE - 7, 3, 3);
+                  ctx.fillRect(x + TILE - 7, y + TILE - 7, 3, 3);
+                  // Symbol
+                  ctx.fillStyle = "#040b10";
+                  ctx.font = "bold 20px Courier New, monospace";
+                  ctx.textAlign = "center";
+                  ctx.fillText(ch === "U" ? "+" : "?", x + 16, y + 23);
+                }
+              }
+            }
+          }
+
+          // Goal Flagpole & Scientific Station
+          const gx = state.goalCol * TILE;
+          const gy = 9 * TILE;
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillRect(gx + 14, gy - 128, 4, 128);
+          ctx.fillStyle = "#facc15";
+          ctx.fillRect(gx + 11, gy - 134, 10, 8);
+          // Flag banner
+          const flagWave = Math.sin(state.ambientTime * 5) * 2;
+          ctx.fillStyle = "#22c55e";
+          ctx.fillRect(gx + 18, gy - 122 + flagWave, 32, 20);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(gx + 26, gy - 116 + flagWave, 14, 8);
+          if (state.levelIndex === 2) {
+            // Scientific Field Station Cabin next to flag
+            ctx.fillStyle = "#1e3a4c";
+            ctx.fillRect(gx + 42, gy - 54, 48, 54);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(gx + 38, gy - 60, 56, 8);
+            ctx.fillStyle = "#fde047";
+            ctx.fillRect(gx + 52, gy - 40, 14, 14);
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillRect(gx + 70, gy - 32, 14, 32);
+          }
+
+          // Collectibles (Spinning Scientific Sample Vials)
+          for (const c of state.collectibles) {
+            if (c.collected) continue;
+            const spin = Math.abs(Math.cos(state.ambientTime * 4 + c.phase));
+            const w = Math.max(4, Math.round(14 * spin));
+            const ox = c.x + (16 - w) / 2;
+            const bob = Math.sin(state.ambientTime * 3 + c.phase) * 2;
+            ctx.fillStyle = "#94a3b8";
+            ctx.fillRect(ox + 1, c.y + bob, Math.max(2, w - 2), 3);
+            ctx.fillStyle = "#38bdf8";
+            ctx.fillRect(ox, c.y + 3 + bob, w, 15);
+            ctx.fillStyle = "#facc15";
+            ctx.fillRect(ox + 1, c.y + 9 + bob, Math.max(2, w - 2), 8);
+          }
+
+          // Power-ups
+          for (const pu of state.powerups) {
+            if (!pu.collected) {
+              ctx.drawImage(SPRITES.sensor, Math.floor(pu.x), Math.floor(pu.y), 22, 22);
+            }
+          }
+
+          // Enemies
+          for (const e of state.enemies) {
+            if (e.dead && e.deadTimer <= 0) continue;
+            ctx.save();
+            if (e.dead) {
+              ctx.globalAlpha = Math.max(0, e.deadTimer * 2.5);
+              ctx.translate(Math.floor(e.x + e.w / 2), Math.floor(e.y + e.h));
+              ctx.scale(1.3, 0.35);
+              ctx.translate(-Math.floor(e.x + e.w / 2), -Math.floor(e.y + e.h));
+            }
+
+            if (e.type === "plastic") {
+              ctx.drawImage(SPRITES.plastic, Math.floor(e.x), Math.floor(e.y), 24, 18);
+            } else if (e.type === "ideonella") {
+              ctx.drawImage(SPRITES.ideonella, Math.floor(e.x), Math.floor(e.y), 24, 22);
+            } else if (e.type === "pathogen") {
+              ctx.drawImage(SPRITES.pathogen, Math.floor(e.x), Math.floor(e.y), 24, 22);
+            } else if (e.type === "n2o" || e.type === "no2") {
+              const bx = Math.floor(e.x + 12);
+              const by = Math.floor(e.y + 11);
+              ctx.fillStyle = e.type === "n2o" ? "#ea580c" : "#9333ea";
+              ctx.beginPath();
+              ctx.arc(bx, by, 12, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = e.type === "n2o" ? "#fed7aa" : "#f3e8ff";
+              ctx.lineWidth = 2;
+              ctx.stroke();
+              ctx.fillStyle = "#ffffff";
+              ctx.font = "bold 9px Courier New, monospace";
+              ctx.textAlign = "center";
+              ctx.fillText(e.type === "n2o" ? "N₂O" : "NO₂⁻", bx, by + 3);
+            }
+            ctx.restore();
+          }
+
+          // Player Character
+          const p = state.player;
+          const blinkHide = p.invulnTimer > 0 && Math.floor(p.invulnTimer * 16) % 2 === 0;
+          if (!blinkHide) {
+            ctx.save();
+            const px = Math.floor(p.x + p.w / 2);
+            const py = Math.floor(p.y + p.h);
+            ctx.translate(px, py);
+            ctx.scale(p.facing * p.scaleX, p.scaleY);
+
+            if (state.sensorTimer > 0) {
+              ctx.strokeStyle = Math.sin(state.ambientTime * 18) > 0 ? "#38bdf8" : "#facc15";
+              ctx.lineWidth = 2;
+              ctx.strokeRect(-14, -30, 28, 30);
+            }
+
+            let sprite = SPRITES.playerIdle;
+            if (!p.onGround) {
+              sprite = SPRITES.playerJump;
+            } else if (Math.abs(p.vx) > 20) {
+              sprite = Math.floor(p.walkDist / 16) % 2 === 0 ? SPRITES.playerWalk1 : SPRITES.playerWalk2;
+            }
+            ctx.drawImage(sprite, -12, -28, 24, 28);
+            ctx.restore();
+          }
+
+          // Particles
+          for (const pt of particles) {
+            if (!pt.active) continue;
+            ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+            ctx.fillStyle = pt.color;
+            ctx.fillRect(Math.floor(pt.x), Math.floor(pt.y), pt.size, pt.size);
+          }
+          ctx.globalAlpha = 1;
+
+          // Floating Score / Delta Texts
+          ctx.font = "bold 12px Courier New, monospace";
+          ctx.textAlign = "center";
+          for (const ft of floatingTexts) {
+            ctx.globalAlpha = clamp(ft.life, 0, 1);
+            ctx.fillStyle = "#040b10";
+            ctx.fillText(ft.text, Math.floor(ft.x + 11), Math.floor(ft.y + 1));
+            ctx.fillStyle = ft.color;
+            ctx.fillText(ft.text, Math.floor(ft.x + 10), Math.floor(ft.y));
+          }
+          ctx.globalAlpha = 1;
+
+          ctx.restore();
+        }
+
+        /* =====================================================================
+         * 9. INPUT & EVENT WIRING
+         * ===================================================================== */
+        window.addEventListener("keydown", (e) => {
+          if (e.repeat && (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW" || e.code === "Enter")) {
+            return;
+          }
+
+          if (state.mode === "title" && state.activeModal === null) {
+            if (e.code === "Enter" || e.code === "Space") {
+              e.preventDefault();
+              startNewRun(0);
+              return;
+            }
+          }
+
+          if (e.code === "KeyM") {
+            toggleMute();
+            return;
+          }
+
+          if (e.code === "Escape" || e.code === "KeyP") {
+            if (state.activeModal === "instructions" || state.activeModal === "apa") {
+              resumeFromModal();
+              return;
+            }
+            if (state.activeModal === "pause") {
+              resumeFromModal();
+              return;
+            }
+            if (state.mode === "playing") {
+              openPauseModal();
+              return;
+            }
+          }
+
+          if (state.mode !== "playing") return;
+
+          if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = true;
+          if (e.code === "ArrowRight" || e.code === "KeyD") input.right = true;
+          if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+            e.preventDefault();
+            if (!input.jumpHeld) input.jumpJustPressed = true;
+            input.jumpHeld = true;
+          }
+        });
+
+        window.addEventListener("keyup", (e) => {
+          if (e.code === "ArrowLeft" || e.code === "KeyA") input.left = false;
+          if (e.code === "ArrowRight" || e.code === "KeyD") input.right = false;
+          if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+            input.jumpHeld = false;
+            input.jumpReleased = true;
+          }
+        });
+
+        window.addEventListener("blur", clearInputs);
+        document.addEventListener("visibilitychange", () => {
+          if (document.hidden) clearInputs();
+        });
+
+        function toggleMute() {
+          audio.muted = !audio.muted;
+          document.getElementById("btn-hud-mute").textContent = audio.muted ? "SONIDO: OFF" : "SONIDO: ON";
+        }
+
+        function setTouchControls(enabled) {
+          state.touchVisible = enabled;
+          document.body.classList.toggle("show-touch", enabled);
+        }
+
+        function syncResponsiveTouch() {
+          const isNarrowOrTouch = window.matchMedia("(pointer: coarse)").matches || window.innerWidth <= 820;
+          setTouchControls(isNarrowOrTouch);
+        }
+        syncResponsiveTouch();
+        window.addEventListener("resize", syncResponsiveTouch);
+
+        function bindTouchButton(id, onDown, onUp) {
+          const el = document.getElementById(id);
+          const start = (ev) => {
+            ev.preventDefault();
+            el.classList.add("pressed");
+            onDown();
+          };
+          const end = (ev) => {
+            ev.preventDefault();
+            el.classList.remove("pressed");
+            onUp();
+          };
+          el.addEventListener("pointerdown", start);
+          el.addEventListener("pointerup", end);
+          el.addEventListener("pointercancel", end);
+          el.addEventListener("pointerleave", end);
+        }
+
+        bindTouchButton(
+          "touch-left",
+          () => (input.left = true),
+          () => (input.left = false)
+        );
+        bindTouchButton(
+          "touch-right",
+          () => (input.right = true),
+          () => (input.right = false)
+        );
+        bindTouchButton(
+          "touch-jump",
+          () => {
+            if (!input.jumpHeld) input.jumpJustPressed = true;
+            input.jumpHeld = true;
+          },
+          () => {
+            input.jumpHeld = false;
+            input.jumpReleased = true;
+          }
+        );
+
+        // DOM Button Wiring
+        document.getElementById("btn-play").addEventListener("click", () => startNewRun(0));
+        document.getElementById("btn-instructions").addEventListener("click", () => {
+          openModal("modal-instructions", "instructions");
+        });
+        document.getElementById("btn-close-instructions").addEventListener("click", resumeFromModal);
+        document.getElementById("btn-inst-start").addEventListener("click", () => startNewRun(0));
+        document.getElementById("btn-toggle-touch-inst").addEventListener("click", () => {
+          setTouchControls(!state.touchVisible);
+        });
+
+        document.getElementById("btn-title-apa").addEventListener("click", openApaModal);
+        document.getElementById("btn-hud-apa").addEventListener("click", (e) => {
+          e.currentTarget.blur();
+          openApaModal();
+        });
+        document.getElementById("btn-close-apa").addEventListener("click", resumeFromModal);
+        document.getElementById("btn-apa-ok").addEventListener("click", resumeFromModal);
+
+        document.getElementById("btn-hud-mute").addEventListener("click", (e) => {
+          e.currentTarget.blur();
+          toggleMute();
+        });
+        document.getElementById("btn-hud-pause").addEventListener("click", (e) => {
+          e.currentTarget.blur();
+          openPauseModal();
+        });
+
+        document.getElementById("btn-pause-resume").addEventListener("click", resumeFromModal);
+        document.getElementById("btn-pause-restart").addEventListener("click", () => {
+          loadLevel(state.levelIndex);
+          closeAllModals();
+          setMode("playing");
+          clearInputs();
+        });
+        document.getElementById("btn-pause-touch").addEventListener("click", () => {
+          setTouchControls(!state.touchVisible);
+        });
+        document.getElementById("btn-pause-title").addEventListener("click", () => {
+          closeAllModals();
+          loadLevel(0);
+          setMode("title");
+          clearInputs();
+        });
+
+        document.getElementById("btn-quiz-continue").addEventListener("click", () => {
+          closeAllModals();
+          if (state.balance <= 0) {
+            showEndScreen("defeat");
+          } else {
+            setMode("playing");
+            clearInputs();
+          }
+        });
+
+        document.getElementById("btn-decision-retry").addEventListener("click", () => {
+          openFinalDecisionModal();
+        });
+        document.getElementById("btn-decision-finish").addEventListener("click", () => {
+          showEndScreen(state.balance <= 0 ? "defeat" : "victory");
+        });
+
+        document.getElementById("btn-end-replay").addEventListener("click", () => startNewRun(0));
+        document.getElementById("btn-end-title").addEventListener("click", () => {
+          closeAllModals();
+          loadLevel(0);
+          setMode("title");
+          clearInputs();
+        });
+
+        /* =====================================================================
+         * 10. MAIN LOOP & INITIALIZATION
+         * ===================================================================== */
+        let lastTs = performance.now();
+        function frame(now) {
+          const rawDt = (now - lastTs) / 1000;
+          lastTs = now;
+          const dt = Math.min(rawDt, 0.05);
+
+          updateWorld(dt);
+          renderScene();
+          requestAnimationFrame(frame);
+        }
+
+        // Boot Level 1-1 for background stage
+        loadLevel(0);
+        const params = new URLSearchParams(window.location.search);
+        const stageParam = Number(params.get("stage"));
+        if (params.get("autostart") === "1") {
+          const startIdx = stageParam >= 1 && stageParam <= 3 ? stageParam - 1 : 0;
+          startNewRun(startIdx);
+        }
+
+        // Expose read-only pure helpers for automated verification
+        window.__MANGLAR_ENGINE__ = {
+          clamp,
+          applyBalanceDelta,
+          getBalanceStatus,
+          aabbOverlap,
+          stepPlayerKinematics,
+          LEVEL_STRINGS,
+          QUESTIONS_BY_LEVEL,
+          APA_REFERENCES,
+          FINAL_DECISION_OPTIONS
+        };
+
+        requestAnimationFrame(frame);
+      })();
+    </script>
+  </body>
+</html>
